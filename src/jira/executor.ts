@@ -1,0 +1,321 @@
+import { extractAdfText, fromPlainText } from '../domain/detectors/adf-text';
+import type { ExtractedText } from '../domain/detectors/adf-text';
+import type { Json } from '../domain/ledger/canonical';
+import { requiredPermissions } from '../domain/tools/catalog';
+import type { ToolCall, UpdateField } from '../domain/tools/catalog';
+import { textToAdf } from './adf';
+import type { Actor, FieldChanges, IssueState, JiraGateway, JiraResult } from './gateway';
+
+/**
+ * The Jira side of a governed write, in two steps that the pipeline calls separately:
+ *
+ *   prepare  loads the target as the user, proves the user may do this, and captures what
+ *            the write would touch. It never writes.
+ *   execute  performs the write and captures the result.
+ *
+ * A hold stops between the two. An approval, possibly days later and with the calling agent
+ * long gone, runs prepare again as the requester and then execute.
+ */
+
+export type JsonObject = { [key: string]: Json };
+
+export interface TargetText {
+  /** Where the text sits on the issue: summary, description, or "comment <id>". */
+  source: string;
+  text: ExtractedText;
+}
+
+export interface Prepared {
+  projectKey: string;
+  /** Null when the call creates an issue. */
+  issueKey: string | null;
+  /** The issue type as Jira names it. */
+  issueType: string;
+  /** For a transition: the status the issue would move to, as Jira names it. */
+  targetStatus: string | null;
+  targetStatusCategory: string | null;
+  /** Text already on the target, for the target detectors. */
+  targetTexts: TargetText[];
+  /** The fields this write touches, as they are now. */
+  before: JsonObject;
+  /** software, service_desk or business. */
+  projectType: string | null;
+  transitionId: string | null;
+}
+
+export type PrepareFailure =
+  | { ok: false; kind: 'refused'; cause: 'not-found' | 'no-permission' | 'not-possible'; reason: string }
+  | { ok: false; kind: 'error'; reason: string };
+
+export type PrepareResult = { ok: true; prepared: Prepared } | PrepareFailure;
+
+export type ExecuteResult =
+  | { ok: true; after: JsonObject; result: JsonObject }
+  | { ok: false; status: number | null; error: string; reason: string };
+
+/** How many recent comments are read for the target detectors. */
+export const COMMENT_SCAN_LIMIT = 20;
+
+type Failed = Extract<JiraResult<unknown>, { ok: false }>;
+
+const refused = (cause: 'not-found' | 'no-permission' | 'not-possible', reason: string): PrepareFailure => ({
+  ok: false,
+  kind: 'refused',
+  cause,
+  reason,
+});
+const errored = (what: string, failure: Failed): PrepareFailure => ({
+  ok: false,
+  kind: 'error',
+  reason: `Jira could not ${what} (${failure.error}). Nothing was changed.`,
+});
+
+const sameName = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** The current value of one updatable field, in snapshot form. */
+function fieldSnapshot(issue: IssueState, field: UpdateField): JsonObject {
+  switch (field) {
+    case 'summary':
+      return { summary: issue.summary };
+    case 'description':
+      return { description: (issue.description ?? null) as Json };
+    case 'priority':
+      return { priority: issue.priority };
+    case 'dueDate':
+      return { dueDate: issue.dueDate };
+    case 'assignee':
+      return { assignee: issue.assignee };
+  }
+}
+
+function fieldChanges(field: UpdateField, value: string): FieldChanges {
+  switch (field) {
+    case 'summary':
+      return { summary: value };
+    case 'description':
+      return { description: value === '' ? null : textToAdf(value) };
+    case 'priority':
+      return { priority: { name: value } };
+    case 'dueDate':
+      return { duedate: value === '' ? null : value };
+    case 'assignee':
+      return { assignee: value === '' ? null : { accountId: value } };
+  }
+}
+
+/** What the field should hold after the write, used when the issue cannot be read back. */
+function expectedSnapshot(field: UpdateField, value: string): JsonObject {
+  switch (field) {
+    case 'summary':
+      return { summary: value };
+    case 'description':
+      return { description: value === '' ? null : (textToAdf(value) as unknown as Json) };
+    case 'priority':
+      return { priority: value };
+    case 'dueDate':
+      return { dueDate: value === '' ? null : value };
+    case 'assignee':
+      return { assignee: value === '' ? null : value };
+  }
+}
+
+async function prepareCreate(
+  jira: JiraGateway,
+  actor: Actor,
+  call: Extract<ToolCall, { tool: 'create-issue' }>,
+): Promise<PrepareResult> {
+  const { projectKey, issueType } = call.inputs;
+  const missing = refused('not-found', `Project ${projectKey} does not exist or you cannot see it.`);
+
+  const permissions = await jira.projectPermissions(actor, projectKey, ['BROWSE_PROJECTS', ...requiredPermissions(call)]);
+  if (!permissions.ok) {
+    if (permissions.status === 404 || permissions.status === 400) return missing;
+    if (permissions.status === 401 || permissions.status === 403) {
+      return refused('no-permission', `You do not have access to project ${projectKey}.`);
+    }
+    return errored(`check your permissions in ${projectKey}`, permissions);
+  }
+  if (permissions.data.BROWSE_PROJECTS !== true) return missing;
+  if (permissions.data.CREATE_ISSUES !== true) {
+    return refused('no-permission', `You do not have permission to create issues in ${projectKey}.`);
+  }
+
+  const types = await jira.issueTypes(actor, projectKey);
+  if (!types.ok) {
+    if (types.status === 404) return missing;
+    return errored(`list the issue types of ${projectKey}`, types);
+  }
+  const resolved = types.data.find((name) => sameName(name, issueType));
+  if (resolved === undefined) {
+    return refused(
+      'not-possible',
+      `Project ${projectKey} has no issue type "${issueType}". Available: ${types.data.join(', ') || 'none'}.`,
+    );
+  }
+
+  return {
+    ok: true,
+    prepared: {
+      projectKey,
+      issueKey: null,
+      issueType: resolved,
+      targetStatus: null,
+      targetStatusCategory: null,
+      targetTexts: [],
+      before: {},
+      projectType: null,
+      transitionId: null,
+    },
+  };
+}
+
+export async function prepare(jira: JiraGateway, actor: Actor, call: ToolCall): Promise<PrepareResult> {
+  if (call.tool === 'create-issue') return prepareCreate(jira, actor, call);
+
+  const { issueKey } = call.inputs;
+  const read = await jira.getIssue(actor, issueKey);
+  if (!read.ok) {
+    if (read.status === 404) return refused('not-found', `Issue ${issueKey} does not exist or you cannot see it.`);
+    if (read.status === 401 || read.status === 403) {
+      return refused('no-permission', `You do not have access to ${issueKey}.`);
+    }
+    return errored(`load ${issueKey}`, read);
+  }
+  const issue = read.data;
+
+  const needed = requiredPermissions(call);
+  const permissions = await jira.issuePermissions(actor, issueKey, needed);
+  if (!permissions.ok) return errored(`check your permissions on ${issueKey}`, permissions);
+  const lacking = needed.filter((permission) => permissions.data[permission] !== true);
+  if (lacking.length > 0) {
+    return refused('no-permission', `You do not have permission to do this on ${issueKey} (missing ${lacking.join(', ')}).`);
+  }
+
+  let targetStatus: string | null = null;
+  let targetStatusCategory: string | null = null;
+  let transitionId: string | null = null;
+  let before: JsonObject;
+
+  switch (call.tool) {
+    case 'add-comment':
+      before = {};
+      break;
+    case 'add-label':
+      before = { labels: [...issue.labels] };
+      break;
+    case 'update-field':
+      before = fieldSnapshot(issue, call.inputs.field);
+      break;
+    case 'transition-issue': {
+      if (sameName(issue.status.name, call.inputs.targetStatus)) {
+        return refused('not-possible', `${issueKey} is already in status "${issue.status.name}".`);
+      }
+      const options = await jira.transitions(actor, issueKey);
+      if (!options.ok) return errored(`list the transitions of ${issueKey}`, options);
+      const option = options.data.find((item) => sameName(item.toStatus, call.inputs.targetStatus));
+      if (option === undefined) {
+        const offered = [...new Set(options.data.map((item) => item.toStatus))].join(', ') || 'none';
+        return refused(
+          'not-possible',
+          `${issueKey} cannot move from "${issue.status.name}" to "${call.inputs.targetStatus}". Statuses available from here: ${offered}.`,
+        );
+      }
+      targetStatus = option.toStatus;
+      targetStatusCategory = option.toCategory;
+      transitionId = option.id;
+      before = { status: issue.status.name };
+      break;
+    }
+  }
+
+  const comments = await jira.recentComments(actor, issueKey, COMMENT_SCAN_LIMIT);
+  if (!comments.ok) return errored(`read the comments on ${issueKey}`, comments);
+
+  const targetTexts: TargetText[] = [{ source: 'summary', text: fromPlainText(issue.summary) }];
+  if (issue.description !== null && issue.description !== undefined) {
+    targetTexts.push({ source: 'description', text: extractAdfText(issue.description) });
+  }
+  for (const comment of comments.data) {
+    targetTexts.push({ source: `comment ${comment.id}`, text: extractAdfText(comment.body) });
+  }
+
+  return {
+    ok: true,
+    prepared: {
+      projectKey: issue.projectKey,
+      issueKey: issue.key,
+      issueType: issue.issueType,
+      targetStatus,
+      targetStatusCategory,
+      targetTexts,
+      before,
+      projectType: issue.projectType,
+      transitionId,
+    },
+  };
+}
+
+function writeFailure(target: string, failure: Failed): ExecuteResult {
+  const detail = failure.detail === undefined ? '' : `: ${failure.detail}`;
+  return {
+    ok: false,
+    status: failure.status,
+    error: failure.error,
+    reason: `Jira rejected the change to ${target} (${failure.error})${detail}`,
+  };
+}
+
+export async function execute(jira: JiraGateway, actor: Actor, call: ToolCall, prepared: Prepared): Promise<ExecuteResult> {
+  switch (call.tool) {
+    case 'add-comment': {
+      const { issueKey, body } = call.inputs;
+      // In a service project a plain comment is visible to the customer. Agent comments are
+      // posted as internal notes there, so nothing reaches a customer without a human choosing it.
+      const internal = prepared.projectType === 'service_desk';
+      const write = await jira.addComment(actor, issueKey, textToAdf(body), internal);
+      if (!write.ok) return writeFailure(issueKey, write);
+      return { ok: true, after: { commentId: write.data.id }, result: { issueKey, commentId: write.data.id, internal } };
+    }
+
+    case 'add-label': {
+      const { issueKey, label } = call.inputs;
+      const write = await jira.addLabel(actor, issueKey, label);
+      if (!write.ok) return writeFailure(issueKey, write);
+      const readBack = await jira.getIssue(actor, issueKey);
+      const previous = Array.isArray(prepared.before.labels) ? (prepared.before.labels as string[]) : [];
+      const labels = readBack.ok ? readBack.data.labels : previous.includes(label) ? previous : [...previous, label];
+      return { ok: true, after: { labels: [...labels] }, result: { issueKey, labels: [...labels] } };
+    }
+
+    case 'update-field': {
+      const { issueKey, field, value } = call.inputs;
+      const write = await jira.setFields(actor, issueKey, fieldChanges(field, value));
+      if (!write.ok) return writeFailure(issueKey, write);
+      const readBack = await jira.getIssue(actor, issueKey);
+      const after = readBack.ok ? fieldSnapshot(readBack.data, field) : expectedSnapshot(field, value);
+      return { ok: true, after, result: { issueKey, field } };
+    }
+
+    case 'transition-issue': {
+      const { issueKey } = call.inputs;
+      if (prepared.transitionId === null || prepared.targetStatus === null) {
+        return { ok: false, status: null, error: 'NO_TRANSITION', reason: `No transition was resolved for ${issueKey}.` };
+      }
+      const write = await jira.transition(actor, issueKey, prepared.transitionId);
+      if (!write.ok) return writeFailure(issueKey, write);
+      return { ok: true, after: { status: prepared.targetStatus }, result: { issueKey, status: prepared.targetStatus } };
+    }
+
+    case 'create-issue': {
+      const { projectKey, summary, description } = call.inputs;
+      const write = await jira.createIssue(actor, {
+        projectKey,
+        issueType: prepared.issueType,
+        summary,
+        description: description === '' ? null : textToAdf(description),
+      });
+      if (!write.ok) return writeFailure(`project ${projectKey}`, write);
+      return { ok: true, after: { issueKey: write.data.key, issueId: write.data.id }, result: { issueKey: write.data.key } };
+    }
+  }
+}

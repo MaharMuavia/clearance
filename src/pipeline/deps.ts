@@ -1,0 +1,24 @@
+import type { LedgerRepo } from '../db/ledger-repo';
+import type { PolicyRepo } from '../db/policy-repo';
+import type { RequestRepo } from '../db/request-repo';
+import type { SnapshotRepo } from '../db/snapshot-repo';
+import type { Settings } from '../domain/settings';
+import type { JiraGateway } from '../jira/gateway';
+
+/** Everything the pipeline touches outside its own logic, so tests can replace all of it. */
+export interface PipelineDeps {
+  jira: JiraGateway;
+  ledger: Pick<LedgerRepo, 'append' | 'countDecisionsSince'>;
+  policies: Pick<PolicyRepo, 'list' | 'touchMatched'>;
+  requests: Pick<RequestRepo, 'insert' | 'get' | 'findPending' | 'listByRequester' | 'transition'>;
+  snapshots: Pick<SnapshotRepo, 'insert'>;
+  settings: { load(): Promise<Settings> };
+  /** Epoch milliseconds. */
+  now(): number;
+  newId(): string;
+}
+
+/** The user an invocation runs for. Always taken from the Forge context, never from inputs. */
+export interface Caller {
+  accountId: string;
+}

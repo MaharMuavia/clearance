@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@forge/api": "^8.6.0",
+    "@forge/kvs": "^2.1.4",
     "@forge/sql": "^4.0.12",
     "zod": "^4.6.7"
   },

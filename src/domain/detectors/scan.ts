@@ -16,6 +16,8 @@ import { findSecrets } from './secret';
 
 export interface Hit extends Finding {
   signal: SignalName;
+  /** Where the text was: payload, summary, description, or "comment <id>". Set by the pipeline. */
+  source?: string | undefined;
 }
 
 export interface PayloadScanOptions {

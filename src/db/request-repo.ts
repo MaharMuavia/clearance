@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { SIGNALS } from '../domain/signals';
 import { REQUEST_STATUSES } from '../domain/requests/model';
 import type { HoldRequest, RequestStatus } from '../domain/requests/model';
+import { limitClause } from './sql';
 import type { SqlPort } from './sql';
 
 /** Held requests. Status only ever changes through `transition`, one conditional UPDATE. */
@@ -19,6 +20,8 @@ export interface RequestRepo {
   get(id: string): Promise<HoldRequest | null>;
   /** The caller's pending request for this exact payload, if there is one (agents retry). */
   findPending(requester: string, payloadHash: string): Promise<HoldRequest | null>;
+  /** The requester's own requests, newest first. */
+  listByRequester(requester: string, limit: number): Promise<HoldRequest[]>;
   /**
    * Moves a request from one status to another. Resolves to true for exactly one caller:
    * the UPDATE only matches while the request is still in `from`.
@@ -43,6 +46,7 @@ const hitSchema = z.object({
   offset: z.number().int().min(0),
   length: z.number().int().min(0),
   excerpt: z.string(),
+  source: z.string().optional(),
 });
 const hits = z.string().transform((value, ctx) => {
   try {
@@ -155,6 +159,14 @@ export function requestRepo(db: SqlPort): RequestRepo {
         [requester, payloadHash],
       );
       return rows[0] === undefined ? null : decode(rows[0]);
+    },
+
+    async listByRequester(requester, limit) {
+      const rows = await db.select(
+        `SELECT ${COLUMNS} FROM requests WHERE requester = ? ORDER BY created_at DESC, id DESC ${limitClause(limit, 50)}`,
+        [requester],
+      );
+      return rows.map(decode);
     },
 
     async transition(id, from, to, patch = {}) {

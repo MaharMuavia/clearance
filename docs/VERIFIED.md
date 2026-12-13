@@ -17,12 +17,12 @@ Last updated: 13 Dec 2026 (Phase 1). Toolchain: `@forge/cli` 16.1.0, `@forge/api
 |---|---|---|---|
 | 1 | `rovo:mcp` deploys and a tool performs a real Jira write from Rovo | **Confirmed (live): GO** | On 13 Dec 2026 the bundled Clearance Operator agent, in Rovo Chat on `one-atlas-kqqs.atlassian.net`, called `add-comment` for CLSD-6. Forge log: `status: executed`, read 200, write 201. The comment (id 84901, "Hello from Clearance") was read back from the Jira REST API, authored by the calling user. The bundled `rovo:agent` appears in Rovo's agent picker with no Studio setup. |
 | 2 | An external MCP client connects after the admin toggle | **Confirmed (live)** | The setting is at Atlassian Administration > Apps > Sites > one-atlas-kqqs > Connected apps > clearance > Details > **Tools: Expose tools to MCP-compatible apps**. Disabled by default; enabled on 13 Dec 2026. It is one switch for the whole app ("Enable tools"), not one per tool as the docs describe. Without a token, `POST https://mcp.atlassian.com/forge/<appId>` returns 401 with `WWW-Authenticate: Bearer resource_metadata=...`; the metadata names an `auth.atlassian.com` authorization server. Claude Code was connected with `claude mcp add --transport http clearance <endpoint>` and signed in through `/mcp`. It then called `add-comment` for CLSD-6. Forge log at 03:44:49Z: `status: executed`, read 200, write 201 as `user-session`. Comment 84902 ("Hello from an outside MCP client") was read back from the Jira REST API, authored by the signed-in user. |
-| 3 | Where `accountId` lives; is the MCP client identifiable | Confirmed (live) for Rovo Chat; client identity from an external client still open | The handler's second argument has `principal.accountId`, `installContext`, `installation` and `workspaceId`. That is the only place identity is read. The payload carries the inputs plus a platform-added `context` with `jira` (`url`, `resourceType`, `issueKey`, `issueId`, `issueType`, `issueTypeId`, `projectName`, `projectKey`, `projectId`), `agentId`, `accountId`, `cloudId`, `moduleKey`, `userAccess`, and a top-level `orgId`. `payload.context.agentId` identifies the calling Rovo agent; it is recorded as caller metadata only, never used for authorisation. An external MCP client reaches the same handler with a usable `principal.accountId` (item 2). Whether its payload carries any client identifier is not yet known: only `add-comment` was called from outside, and it logs no shapes. Run `phase0-probe` from the outside client at the start of Phase 2 to settle it; until then assume the client is not identifiable. |
+| 3 | Where `accountId` lives; is the MCP client identifiable | Confirmed (live) for Rovo Chat; client identity from an external client still open | The handler's second argument has `principal.accountId`, `installContext`, `installation` and `workspaceId`. That is the only place identity is read. The payload carries the inputs plus a platform-added `context` with `jira` (`url`, `resourceType`, `issueKey`, `issueId`, `issueType`, `issueTypeId`, `projectName`, `projectKey`, `projectId`), `agentId`, `accountId`, `cloudId`, `moduleKey`, `userAccess`, and a top-level `orgId`. `payload.context.agentId` identifies the calling Rovo agent; it is recorded as caller metadata only, never used for authorisation. An external MCP client reaches the same handler with a usable `principal.accountId` (item 2). Whether its payload carries any client identifier is not yet known: only `add-comment` was called from outside, and it logs no shapes. `phase0-probe` was removed in Phase 2 instead of being run again: every write-tool log line now records the payload's key names, so the first outside call settles it. Until then assume the client is not identifiable. |
 | 4 | Which identity can execute a write | Confirmed (live) | Inside an action called from Rovo Chat all three can read an issue: `api.asUser()` 200, `api.asUser(accountId)` 200, `api.asApp()` 200. The write ran as `api.asUser()` (201) and Jira attributes the comment to the user. **Decision:** actions use `api.asUser()`; execution at approval time uses `api.asUser(requesterAccountId)`. The `asApp()` fallback is dropped (see item 9). The same `api.asUser()` path worked when the action was called by an external MCP client. Impersonation from a resolver for an absent user is confirmed in Phase 3. |
 | 5 | Do write actions trigger a confirmation in Rovo Chat | Confirmed (live): **yes** | For the `CREATE` action Rovo showed a "Please review" card listing the action name and each input (Issue key, Comment text) with "Confirm selected" and "Cancel". The `GET` diagnostic ran with no card. Consequence: in Rovo Chat every governed write is confirmed by the user before Clearance even sees it; Clearance's policy runs after that confirmation. |
 | 6 | Does `@forge/sql` support transactions | Confirmed (SDK): **no**; the replacement is Confirmed (live) | `SqlClient` in 4.0.12 exposes only `prepare`, `executeRaw` and `executeDDL`. The design uses a conditional `UPDATE` for single-use and a UNIQUE `seq` with retry for the ledger, so no transaction is needed. Both were exercised on the real database on 13 Dec 2026 (see "Phase 1 exit test"). |
-| 7 | Exact scopes | Partly confirmed | Phase 0 uses `read:jira-work` and `write:jira-work`, both with `allowImpersonation: true`. `storage:app` is the documented scope for app storage. The `sql` module needs no scope: `forge lint` accepted a manifest with `sql`, `trigger`, `scheduledTrigger` and `webtrigger` and no new scope (13 Dec 2026). Confirmed (live): version 3.0.0 deployed and upgraded with no scope prompt, and every query ran. The `llm` module is checked in Phase 4. |
-| 8 | `POST /rest/api/3/issue/{key}/notify` from Forge, targeting a group | Confirmed (docs); live Pending | Exists. Recipients accept `users`, `groups` and `groupIds`. Scope `write:jira-work`. Needs Browse Projects on the issue's project. Live check is opt-in through `phase0-probe` with `sendTestEmail`. |
+| 7 | Exact scopes | Confirmed (live) except LLM | Since Phase 2 the app holds four: `read:jira-work` and `write:jira-work` (both `allowImpersonation: true`), `read:jira-user` (the caller's groups) and `storage:app` (settings in KVS); the last two were added in version 4.0.0 with the site admin's consent, as a major version. Phase 0 used `read:jira-work` and `write:jira-work`, both with `allowImpersonation: true`. `storage:app` is the documented scope for app storage. The `sql` module needs no scope: `forge lint` accepted a manifest with `sql`, `trigger`, `scheduledTrigger` and `webtrigger` and no new scope (13 Dec 2026). Confirmed (live): version 3.0.0 deployed and upgraded with no scope prompt, and every query ran. The `llm` module is checked in Phase 4. |
+| 8 | `POST /rest/api/3/issue/{key}/notify` from Forge, targeting a group | Confirmed (docs); live Pending until Phase 3, where notifications are built | Exists. Recipients accept `users`, `groups` and `groupIds`. Scope `write:jira-work`. Needs Browse Projects on the issue's project. Live check is opt-in through `phase0-probe` with `sendTestEmail`. |
 | 9 | `POST /rest/api/3/permissions/check` for another account | Confirmed (live): **not usable as the app** | Called with `asApp()` and the caller's `accountId` it returned 403. The app user cannot check another account's permissions. Permission checks therefore run as the user: `asUser()` or `asUser(accountId)` against `GET /rest/api/3/mypermissions`, and Jira itself enforces the write. |
 | 10 | `view.createHistory()` in `jira:adminPage` and `jira:globalPage` | Confirmed (docs) | Both "Jira admin page" and "Jira global page" are in the supported-modules list. Live check moves to Phase 5 when the first Custom UI ships. |
 
@@ -94,6 +94,68 @@ Findings:
 2. **Eight simultaneous appends come close to the retry limit** (4 of 5 attempts). The build prompt fixes the limit at 5. If Phase 2 shows agents firing many tool calls at once, raise the limit or widen the pause between retries; a failed append surfaces as an error, never as a silent gap.
 3. **A static web trigger runs for GET as well as POST**, and the handler does not check the method.
 
+## Governed tools (Phase 2)
+
+Jira REST facts, read from Atlassian's published OpenAPI document (`https://developer.atlassian.com/cloud/jira/platform/swagger-v3.v3.json`) on 13 Dec 2026, because the reference pages are rendered in the browser and could not be fetched as text. Every one was then exercised live.
+
+| Call | Path | Classic scope | Notes |
+|---|---|---|---|
+| Read issue | `GET /rest/api/3/issue/{key}?fields=...` | `read:jira-work` | `fields.project.projectTypeKey` tells a service project (`service_desk`) from a software one |
+| Recent comments | `GET /rest/api/3/issue/{key}/comment?orderBy=-created&maxResults=20` | `read:jira-work` | `orderBy` accepts `created`, `-created`, `+created` |
+| The caller's permissions | `GET /rest/api/3/mypermissions?issueKey=...&permissions=A,B` (or `projectKey`) | `read:jira-work` | `permissions.<KEY>.havePermission`. This replaces `permissions/check`, which the app could not use (item 9) |
+| Issue types of a project | `GET /rest/api/3/issue/createmeta/{project}/issuetypes` | `read:jira-work` | Array is `issueTypes` (the schema also lists `createMetaIssueType`; the client reads either) |
+| Transitions | `GET` and `POST /rest/api/3/issue/{key}/transitions` | `read:jira-work`, `write:jira-work` | `transitions[].to.statusCategory.key` is `new`, `indeterminate` or `done` |
+| Add comment | `POST /rest/api/3/issue/{key}/comment` | `write:jira-work` | Accepts `properties`; `sd.public.comment = {internal: true}` makes it an internal note |
+| Edit issue | `PUT /rest/api/3/issue/{key}` | `write:jira-work` | `fields` for values, `update.labels[{add}]` for one label; 204 |
+| Create issue | `POST /rest/api/3/issue` | `write:jira-work` | 201 with `id` and `key` |
+| The caller's groups | `GET /rest/api/3/myself?expand=groups` | `read:jira-user` | `groups.items[].name`. Called only when an enabled rule names a group |
+| Site host | `GET /rest/api/3/serverInfo` | none | `baseUrl`. Called only when the payload contains a link |
+
+Forge storage: `@forge/kvs` 2.1.4, `kvs.get(key)` (undefined when missing) and `kvs.set(key, value)`, scope `storage:app`. The store is scoped to the installation.
+
+Design consequences:
+
+1. **Every Jira call runs as a user**, `api.asUser()` in an action and `api.asUser(accountId)` later for an absent requester. Nothing runs as the app, so Jira's own permissions are always the first gate. The Phase 0 identity fallback chain is gone.
+2. **Two steps, `prepare` and `execute`** (`src/jira/executor.ts`). `prepare` loads the target, checks the caller's permission with `mypermissions`, resolves names (status, issue type) and captures the touched fields; it never writes. A hold stops between the two. Phase 3 runs `prepare` again as the requester before `execute`, which is where target binding goes.
+3. **The decision is in the ledger before anything is written.** A cleared call appends a `decision` entry, writes to Jira, then appends an `execution` entry that points back at it (`refSeq`) and stores the snapshot. If the decision cannot be recorded, nothing is written.
+4. **A hold is stored first and recorded second; if recording fails the request is closed again**, so nothing can be approved that the ledger does not know about.
+5. **Refusals for a missing issue or permission are recorded** as `refused` with a `cause` and no rule. Invalid inputs and an unidentified caller are refused without a ledger entry: there is no target or actor to attribute them to.
+6. **Idempotency applies only while enforcing.** In monitor mode nothing is held, so an earlier pending request for the same payload is not handed back; the call executes and the old request stays pending until it is decided or expires.
+7. **An overdue pending request is expired when it is next met** (with an `expiry` entry) instead of waiting for the hourly job, so a repeat after expiry opens a new request.
+8. **In monitor mode a cleared decision is recorded as enforced.** `enforced: false` marks only a hold or refusal that was not applied.
+9. **Comments in a service project are posted as internal notes.** An agent's comment never reaches a customer unless a human posts it. This settles the open question from Phase 0 (finding 2).
+10. **Ledger `detail` holds names and flags only**: signal names, a cause, ids of what was created. Detector excerpts live on the request (for the approver) and Jira's own error text goes back to the caller; neither is written to the ledger or the log.
+11. **Settings live in KVS and every change is a ledger entry first.** Unreadable values fall back, field by field, to the strict defaults (enforce, hold, 72 hours).
+12. **The result carries two fields beyond the build prompt's six**: `enforced`, and `ledger` (the seq numbers the call produced).
+13. **The auditor tools stay in Phase 6**, as the phase list says. The catalogue has seven tools now, not nine.
+
+## Phase 2 exit test (live, 13 Dec 2026)
+
+Run from Rovo Chat with the bundled Clearance Operator agent on `one-atlas-kqqs.atlassian.net`, development environment, versions 4.0.0 and 4.1.0. Each row was read back from the app log and from the ledger (`?do=ledger` on the development trigger); the chain verified at 11 entries.
+
+| Call | Result | Ledger |
+|---|---|---|
+| Add a clean comment to CLSD-6 | `executed`, cleared by "Allow comments and labels"; comment 84903 exists and is an internal note | 3 decision cleared, 4 execution ok (ref 3) |
+| Add a comment containing `api_key=...` (a made-up value) | `refused` by "Refuse tainted content"; no comment was created | 5 and 6 decision refused, signal `payload.secret` |
+| Set the priority of CLSD-6 to High | `held` by the site default; request `9bdb6335-...` returned; priority unchanged | 7 decision held, with request |
+| The same call again, in a new chat | `held`, the same request id; no new ledger entry | none |
+| `get-request-status`, `list-my-requests` | pending; one request listed | none (reads) |
+| Switch to monitor mode | recorded | 8 settings-change |
+| The same call in monitor mode | `executed`, decision `held`, `enforced: false`; priority is now High | 9 decision held not enforced, 10 execution ok (ref 9) |
+| Switch back to enforce | recorded | 11 settings-change |
+
+Timing: 0.9 to 3.7 s per write tool call, 0.4 to 0.7 s per read.
+
+Findings:
+
+1. **Rovo's agent retried a refused call.** With the first wording it proposed the same comment again after the refusal, and again each time the proposal was cancelled. Nothing got through: the second attempt was refused too (entry 6). The refusal text, the action descriptions and the agent prompt now say a held or refused result is final; with that wording the agent reported the refusal once and stopped. The lesson for the product: the tool result cannot rely on the agent behaving, and it does not need to.
+2. **A request from before monitor mode is still pending.** `9bdb6335-...` asks for the priority that monitor mode has since set. It is a ready-made case for the Phase 3 target-binding test (`TARGET_CHANGED`).
+3. **What an action payload carries from Rovo Chat** (keys only): `jira`, `agentId`, `accountId`, `cloudId`, `moduleKey`, `userAccess`. Every write-tool log line now records this shape, so the first call from an outside MCP client will show what such a client carries without a separate diagnostic.
+4. **Rovo's "Please review" card titles are its own wording**, not the action name ("Update Jira issue field" for `update-field`).
+5. **`update-field` for an assignee needs an account id.** The Operator agent has no tool to look a person up by name, so it has to ask. A lookup tool is a candidate for the stretch list.
+6. **The first call after install can arrive before the tables exist.** It returns `error` and changes nothing; the install trigger normally wins the race. Phase 7 hardening should run the bootstrap on that error.
+7. **Not verified live in this phase:** `add-label`, `transition-issue` and `create-issue` end to end (covered by unit tests against an in-memory Jira, and they share every line of the pipeline with the two tools that were run); group-based rules (`read:jira-user` is granted but no rule uses a group yet); a hold caused by text on the issue; and a call from an outside MCP client against the new version.
+
 ## Corrections to the build prompt
 
 1. **Resolver timeout.** The prompt says UI resolvers have 25 s. The limits page gives 25 s only for "UI modules invoked by Forge Remote" and does not state a figure for ordinary Custom UI resolvers. Treat 25 s as the working budget for approve-and-execute and measure it in Phase 3.
@@ -124,7 +186,6 @@ Findings:
 
 ## Scaffolding that will be removed
 
-- The `dev-selftest` web trigger, its function and `src/jobs/selftest.ts`. Removed in Phase 7 before the production deploy.
+- The `dev-selftest` web trigger, its function, `src/jobs/selftest.ts` and `src/jobs/dev-trigger.ts`. In development only, the trigger runs the storage self-test, switches the site between enforce and monitor (`?do=mode-monitor`, `?do=mode-enforce`, each recorded in the ledger) and writes a content-free summary of the newest ledger entries to the log (`?do=ledger`). It stands in for the Settings and Ledger screens until Phase 6 and is removed in Phase 7 before the production deploy.
 
-- The `phase0-probe` action, its function and its entry in the Operator agent. Items 3, 4 and 9 are answered. It stays for two more runs at the start of Phase 2: once from the outside MCP client (what does that payload carry) and once with `sendTestEmail` (live half of item 8). Then it is removed.
-- The identity fallback chain in `src/actions/add-comment.ts`. Item 4 is answered: Phase 2 replaces it with `asUser()` only when the shared pipeline is written.
+Removed in Phase 2: the `phase0-probe` action and the identity fallback chain in the Phase 0 `add-comment`.

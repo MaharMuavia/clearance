@@ -1,0 +1,62 @@
+import { z } from 'zod';
+import type { Json } from './ledger/canonical';
+import { EFFECTS } from './policy/model';
+
+/**
+ * Site-wide settings. Anything missing or unreadable falls back, field by field, to the
+ * strictest value: enforce the policy, and hold what no rule covers.
+ */
+
+export const MODES = ['enforce', 'monitor'] as const;
+export type Mode = (typeof MODES)[number];
+
+const fields = {
+  /** monitor: decisions are recorded but not applied; every permitted write still executes. */
+  mode: z.enum(MODES),
+  /** What happens to a call no rule matches. */
+  defaultEffect: z.enum(EFFECTS),
+  /** How long a held request waits for a decision. */
+  holdExpiryHours: z.number().int().min(1).max(720),
+};
+
+export const settingsSchema = z.object(fields);
+export type Settings = z.infer<typeof settingsSchema>;
+
+export const DEFAULT_SETTINGS: Settings = { mode: 'enforce', defaultEffect: 'hold', holdExpiryHours: 72 };
+
+export function parseSettings(stored: unknown): Settings {
+  const source = typeof stored === 'object' && stored !== null ? (stored as Record<string, unknown>) : {};
+  const pick = <K extends keyof Settings>(key: K): Settings[K] => {
+    const parsed = fields[key].safeParse(source[key]);
+    return parsed.success ? (parsed.data as Settings[K]) : DEFAULT_SETTINGS[key];
+  };
+  return { mode: pick('mode'), defaultEffect: pick('defaultEffect'), holdExpiryHours: pick('holdExpiryHours') };
+}
+
+const patchSchema = settingsSchema.partial().strict();
+
+export type SettingsPatch = Partial<Settings>;
+export type SettingsChanges = { [field: string]: { from: Json; to: Json } };
+
+/** Applies a change to the settings. Unknown fields and invalid values are rejected, not ignored. */
+export function applySettingsPatch(
+  current: Settings,
+  patch: unknown,
+): { ok: true; settings: Settings; changes: SettingsChanges } | { ok: false; error: string } {
+  const parsed = patchSchema.safeParse(patch);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    const path = issue === undefined ? '' : issue.path.join('.');
+    const message = issue === undefined ? 'Invalid settings' : issue.message;
+    return { ok: false, error: path === '' ? message : `${path}: ${message}` };
+  }
+  const settings: Settings = { ...current };
+  const changes: SettingsChanges = {};
+  for (const key of Object.keys(fields) as Array<keyof Settings>) {
+    const value = parsed.data[key];
+    if (value === undefined || value === current[key]) continue;
+    changes[key] = { from: current[key], to: value };
+    (settings as Record<string, unknown>)[key] = value;
+  }
+  return { ok: true, settings, changes };
+}
