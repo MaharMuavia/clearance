@@ -1,6 +1,6 @@
 import api, { route } from '@forge/api';
 import { z } from 'zod';
-import type { Actor, CommentBody, IssueState, JiraGateway, JiraResult, TransitionOption } from './gateway';
+import type { Actor, CommentBody, IssueContext, IssueState, JiraGateway, JiraResult, TransitionOption } from './gateway';
 
 /**
  * The Jira REST calls behind JiraGateway. Every call runs as a user (`api.asUser()` for the
@@ -107,6 +107,48 @@ const serverInfoSchema = z.object({ baseUrl: z.string() });
 const createdCommentSchema = z.object({ id: z.string().min(1) });
 const createdIssueSchema = z.object({ id: z.string().min(1), key: z.string().min(1) });
 
+const linkedIssueSchema = z.object({
+  key: z.string(),
+  fields: z
+    .object({
+      status: z.object({ name: z.string(), statusCategory: z.object({ key: z.string() }) }).nullish(),
+      issuetype: z.object({ name: z.string() }).nullish(),
+    })
+    .nullish(),
+});
+const fieldListSchema = z.array(z.object({ id: z.string(), schema: z.object({ custom: z.string().nullish() }).nullish() }));
+const sprintSchema = z.array(z.object({ name: z.string(), state: z.string() }));
+const contextSchema = z.object({
+  fields: z.record(z.string(), z.unknown()),
+  changelog: z
+    .object({
+      histories: z.array(
+        z.object({
+          created: z.string(),
+          items: z.array(z.object({ field: z.string(), fromString: z.string().nullish(), toString: z.string().nullish() })),
+        }),
+      ),
+    })
+    .nullish(),
+});
+const contextFieldsSchema = z.object({
+  issuelinks: z
+    .array(
+      z.object({
+        type: z.object({ inward: z.string().nullish(), outward: z.string().nullish() }),
+        inwardIssue: linkedIssueSchema.nullish(),
+        outwardIssue: linkedIssueSchema.nullish(),
+      }),
+    )
+    .nullish(),
+  parent: linkedIssueSchema.nullish(),
+  watches: z.object({ watchCount: z.number() }).nullish(),
+});
+
+/** How Jira Software marks the Sprint custom field, whatever id it has on this site. */
+const SPRINT_FIELD = 'com.pyxis.greenhopper.jira:gh-sprint';
+const CHANGE_LIMIT = 20;
+
 const ISSUE_FIELDS = 'summary,description,status,issuetype,project,labels,assignee,priority,duedate';
 
 function grants(data: z.infer<typeof permissionsSchema>, permissions: readonly string[]): Record<string, boolean> {
@@ -192,6 +234,63 @@ export const jiraClient: JiraGateway = {
       data: result.data.transitions
         .filter((transition) => transition.isAvailable !== false)
         .map((transition) => ({ id: transition.id, toStatus: transition.to.name, toCategory: transition.to.statusCategory.key })),
+    };
+  },
+
+  async issueContext(actor, issueKey): Promise<JiraResult<IssueContext>> {
+    // The Sprint field has a different id on every site. Without Jira Software there is none.
+    const fieldList = await request(actor, route`/rest/api/3/field`, {}, fieldListSchema);
+    if (!fieldList.ok) return fieldList;
+    const sprintField = fieldList.data.find((field) => field.schema?.custom === SPRINT_FIELD)?.id ?? null;
+    const wanted = ['issuelinks', 'parent', 'watches', ...(sprintField === null ? [] : [sprintField])].join(',');
+
+    const result = await request(actor, route`/rest/api/3/issue/${issueKey}?fields=${wanted}&expand=changelog`, {}, contextSchema);
+    if (!result.ok) return result;
+    const fields = contextFieldsSchema.safeParse(result.data.fields);
+    if (!fields.success) return { ok: false, status: result.status, error: 'UNEXPECTED_RESPONSE_SHAPE' };
+
+    const links: IssueContext['links'] = [];
+    for (const link of fields.data.issuelinks ?? []) {
+      const other = link.outwardIssue ?? link.inwardIssue;
+      if (other === null || other === undefined) continue;
+      const relation = (link.outwardIssue ? link.type.outward : link.type.inward) ?? 'relates to';
+      links.push({
+        key: other.key,
+        relation,
+        status: other.fields?.status?.name ?? 'unknown',
+        statusCategory: other.fields?.status?.statusCategory.key ?? 'unknown',
+      });
+    }
+    const parent = fields.data.parent ?? null;
+    const sprints = sprintField === null ? null : sprintSchema.safeParse(result.data.fields[sprintField]);
+    const sprintList = sprints !== null && sprints.success ? sprints.data : [];
+    const sprint = sprintList.find((item) => item.state === 'active') ?? sprintList.at(-1) ?? null;
+    const changes = [...(result.data.changelog?.histories ?? [])]
+      .sort((a, b) => (a.created < b.created ? 1 : a.created > b.created ? -1 : 0))
+      .slice(0, CHANGE_LIMIT)
+      .map((history) => ({
+        at: history.created,
+        items: history.items.map((item) => ({ field: item.field, from: item.fromString ?? null, to: item.toString ?? null })),
+      }));
+
+    return {
+      ok: true,
+      status: result.status,
+      data: {
+        links,
+        parent:
+          parent === null
+            ? null
+            : {
+                key: parent.key,
+                type: parent.fields?.issuetype?.name ?? 'unknown',
+                status: parent.fields?.status?.name ?? 'unknown',
+                statusCategory: parent.fields?.status?.statusCategory.key ?? 'unknown',
+              },
+        sprint: sprint === null ? null : { name: sprint.name, state: sprint.state },
+        changes,
+        watcherCount: fields.data.watches?.watchCount ?? 0,
+      },
     };
   },
 

@@ -59,6 +59,16 @@ export interface NewIssue {
   description: AdfDoc | null;
 }
 
+/** What surrounds an issue, for the review board. Read-only, and all of it untrusted. */
+export interface IssueContext {
+  links: Array<{ key: string; relation: string; status: string; statusCategory: string }>;
+  parent: { key: string; type: string; status: string; statusCategory: string } | null;
+  sprint: { name: string; state: string } | null;
+  /** Up to the 20 most recent changes, newest first, exactly as Jira recorded them. */
+  changes: Array<{ at: string; items: Array<{ field: string; from: string | null; to: string | null }> }>;
+  watcherCount: number;
+}
+
 export interface Notification {
   /** The name of the group to notify. */
   group: string;
@@ -84,6 +94,8 @@ export interface JiraGateway {
   /** Names of the issue types that can be created in the project (sub-task types excluded). */
   issueTypes(actor: Actor, projectKey: string): Promise<JiraResult<string[]>>;
   transitions(actor: Actor, issueKey: string): Promise<JiraResult<TransitionOption[]>>;
+  /** Links, parent, sprint, recent changes and watcher count of an issue. */
+  issueContext(actor: Actor, issueKey: string): Promise<JiraResult<IssueContext>>;
   /** Whether the actor is a Jira admin (the ADMINISTER global permission). */
   isAdmin(actor: Actor): Promise<JiraResult<boolean>>;
   commentExists(actor: Actor, issueKey: string, commentId: string): Promise<JiraResult<boolean>>;

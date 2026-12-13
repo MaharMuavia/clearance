@@ -11,6 +11,7 @@ import type { ToolCall, WriteTool } from '../domain/tools/catalog';
 import { execute, prepare } from '../jira/executor';
 import type { JsonObject, Prepared } from '../jira/executor';
 import type { Actor, Notification } from '../jira/gateway';
+import { queueReview } from './board-queue';
 import type { Caller, PipelineDeps } from './deps';
 
 /**
@@ -309,6 +310,8 @@ async function decide(run: Run): Promise<ToolResult> {
         .catch(() => undefined);
       throw error;
     }
+    // The review board is asked for a brief. Best effort: the hold stands without one.
+    await queueReview(deps, settings, request.id, now);
     // Approvers hear about it through Jira's own email. Best effort: a hold never depends on it.
     let notice: { notified: boolean; notifyError?: string } | null = null;
     if (settings.notifyApprovers && settings.approversGroup !== null && prepared.issueKey !== null) {

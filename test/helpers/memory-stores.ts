@@ -1,3 +1,4 @@
+import type { StoredBrief } from '../../src/db/brief-repo';
 import type { StoredRule } from '../../src/db/policy-repo';
 import type { Snapshot } from '../../src/db/snapshot-repo';
 import { appendEntry } from '../../src/domain/ledger/append';
@@ -24,6 +25,13 @@ export interface World {
   rules: StoredRule[];
   requests: Map<string, HoldRequest>;
   snapshots: Snapshot[];
+  briefs: Map<string, StoredBrief>;
+  /** Request ids pushed to the review board's queue, in order. */
+  queued: string[];
+  /** Make the queue refuse events, as it would if the platform were unavailable. */
+  failQueue: boolean;
+  /** Make saving a finished brief throw. */
+  failBriefSave: boolean;
   settings: Settings;
   touched: string[];
   clock: { now: number };
@@ -38,6 +46,8 @@ export function world(): World {
   const entries: StoredEntry[] = [];
   const requests = new Map<string, HoldRequest>();
   const snapshots: Snapshot[] = [];
+  const briefs = new Map<string, StoredBrief>();
+  const queued: string[] = [];
   const touched: string[] = [];
   const clock = { now: T0 };
   let nextRule = 0;
@@ -56,6 +66,10 @@ export function world(): World {
     rules,
     requests,
     snapshots,
+    briefs,
+    queued,
+    failQueue: false,
+    failBriefSave: false,
     settings: { ...DEFAULT_SETTINGS },
     touched,
     clock,
@@ -88,6 +102,39 @@ export function world(): World {
       now: () => clock.now,
       newId: () => `id-${String((nextId += 1)).padStart(4, '0')}`,
       settings: { load: async () => ({ ...state.settings }) },
+      briefs: {
+        queue: async (requestId, now) => {
+          const createdAt = briefs.get(requestId)?.createdAt ?? now;
+          briefs.set(requestId, { requestId, status: 'queued', brief: null, model: null, inputTokens: 0, outputTokens: 0, createdAt, updatedAt: now });
+        },
+        claim: async (requestId, now) => {
+          const stored = briefs.get(requestId);
+          if (stored === undefined || stored.status !== 'queued') return false;
+          stored.status = 'running';
+          stored.updatedAt = now;
+          return true;
+        },
+        save: async (requestId, brief, now) => {
+          if (state.failBriefSave) throw new Error('SQL_EXECUTION_ERROR');
+          const stored = briefs.get(requestId);
+          if (stored === undefined) return;
+          Object.assign(stored, {
+            status: brief.status,
+            brief: structuredClone(brief),
+            model: brief.model,
+            inputTokens: brief.usage.inputTokens,
+            outputTokens: brief.usage.outputTokens,
+            updatedAt: now,
+          });
+        },
+        get: async (requestId) => structuredClone(briefs.get(requestId) ?? null),
+      },
+      board: {
+        enqueue: async (requestId) => {
+          if (state.failQueue) throw new Error('QUEUE_UNAVAILABLE');
+          queued.push(requestId);
+        },
+      },
       ledger: {
         append(body: LedgerBody) {
           if (ledgerError !== null) return Promise.reject(ledgerError);

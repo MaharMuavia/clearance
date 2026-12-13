@@ -5,6 +5,7 @@ import { settingsStore } from '../db/settings-store';
 import { describeSqlError, forgeSql } from '../db/sql';
 import type { Json } from '../domain/ledger/canonical';
 import { MODES } from '../domain/settings';
+import { listModels } from '../llm/forge-llm';
 import { runHourly } from '../pipeline/expire';
 import { liveDeps } from '../pipeline/live';
 import { changeSettings } from '../pipeline/settings';
@@ -22,6 +23,7 @@ import { selfTestHandler } from './selftest';
  *   ?do=set&k=F&v=V     change one setting (recorded in the ledger), e.g. k=fourEyes&v=false,
  *                       k=defaultEffect&v=allow, k=approversGroup&v=some-group (v=null clears)
  *   ?do=hourly          run the hourly job now (expire overdue holds, purge old snapshots)
+ *   ?do=llm-models      log the models Forge LLMs offers and their prices (uses no tokens)
  *
  * The caller learns only passed, failed or unavailable. Everything else goes to the app log.
  * Refuses to run outside the development environment.
@@ -86,6 +88,11 @@ export async function devTriggerHandler(request: unknown): Promise<Output> {
 
   try {
     if (action === 'ledger') return { outputKey: (await logLedgerTail()) ? 'passed' : 'failed' };
+
+    if (action === 'llm-models') {
+      console.info(JSON.stringify({ job: 'dev-llm-models', models: await listModels() }));
+      return { outputKey: 'passed' };
+    }
 
     if (action === 'hourly') {
       const kept = await runHourly(liveDeps);

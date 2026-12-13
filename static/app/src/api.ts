@@ -48,7 +48,29 @@ export interface ApprovalDetail extends ApprovalItem {
   failureReason: string | null;
   reversible: boolean;
   canDecide: boolean;
+  board: BoardView;
 }
+
+/** The review board's advice (src/domain/board/brief.ts). Nothing on this page acts on it. */
+export type Seat<T> = { ok: true; result: T; dropped: number } | { ok: false; reason: string };
+
+export interface Brief {
+  status: 'complete' | 'partial' | 'unavailable';
+  model: string;
+  examiners: {
+    context: Seat<{ fit: string; findings: Array<{ code: string; issueKeys: string[]; note: string }>; confidence: number }>;
+    injection: Seat<{ verdict: string; spans: Array<{ source: string; quote: string; technique: string }>; confidence: number }>;
+    impact: Seat<{ blastRadius: string; affectedIssueKeys: string[]; findings: Array<{ code: string; note: string }>; confidence: number }>;
+  } | null;
+  arbiter:
+    | { ok: true; recommendation: string; modelRecommendation: string; clamped: boolean; summary: string; keyRisks: string[]; questionsForApprover: string[] }
+    | { ok: false; reason: string };
+  usage: { inputTokens: number; outputTokens: number; calls: number; estimated: boolean };
+  cost: { inputCredits: number; outputCredits: number; usd: number } | null;
+  ms: number;
+}
+
+export type BoardView = { state: 'off' | 'queued' | 'running' | 'unavailable' } | { state: 'ready'; brief: Brief };
 
 export interface ChangeItem {
   seq: number;

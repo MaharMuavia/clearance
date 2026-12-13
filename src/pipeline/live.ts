@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { Queue } from '@forge/events';
+import { briefRepo } from '../db/brief-repo';
 import { ledgerRepo } from '../db/ledger-repo';
 import { policyRepo } from '../db/policy-repo';
 import { requestRepo } from '../db/request-repo';
@@ -8,6 +10,9 @@ import { forgeSql } from '../db/sql';
 import { jiraClient } from '../jira/client';
 import type { PipelineDeps } from './deps';
 
+/** The queue declared in manifest.yml for the review board's consumer. */
+export const BOARD_QUEUE = 'review-board';
+
 /** The real stores and the real Jira, for every handler that runs on Forge. */
 export const liveDeps: PipelineDeps = {
   jira: jiraClient,
@@ -15,6 +20,13 @@ export const liveDeps: PipelineDeps = {
   policies: policyRepo(forgeSql),
   requests: requestRepo(forgeSql),
   snapshots: snapshotRepo(forgeSql),
+  briefs: briefRepo(forgeSql),
+  board: {
+    async enqueue(requestId) {
+      // The event carries the id and nothing else; the consumer reads the request itself.
+      await new Queue({ key: BOARD_QUEUE }).push({ body: { requestId } });
+    },
+  },
   settings: settingsStore,
   now: () => Date.now(),
   newId: () => randomUUID(),

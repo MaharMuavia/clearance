@@ -21,7 +21,7 @@ Last updated: 13 Dec 2026 (Phase 1). Toolchain: `@forge/cli` 16.1.0, `@forge/api
 | 4 | Which identity can execute a write | Confirmed (live) | Inside an action called from Rovo Chat all three can read an issue: `api.asUser()` 200, `api.asUser(accountId)` 200, `api.asApp()` 200. The write ran as `api.asUser()` (201) and Jira attributes the comment to the user. **Decision:** actions use `api.asUser()`; execution at approval time uses `api.asUser(requesterAccountId)`. The `asApp()` fallback is dropped (see item 9). The same `api.asUser()` path worked when the action was called by an external MCP client. Phase 3 (live): inside the approve resolver the write ran through `api.asUser(requesterAccountId)` and Jira attributes it to that user; only the case where approver and requester are the same account could be run, because the site has one human user (see "Phase 3 exit test", finding 3). |
 | 5 | Do write actions trigger a confirmation in Rovo Chat | Confirmed (live): **yes** | For the `CREATE` action Rovo showed a "Please review" card listing the action name and each input (Issue key, Comment text) with "Confirm selected" and "Cancel". The `GET` diagnostic ran with no card. Consequence: in Rovo Chat every governed write is confirmed by the user before Clearance even sees it; Clearance's policy runs after that confirmation. |
 | 6 | Does `@forge/sql` support transactions | Confirmed (SDK): **no**; the replacement is Confirmed (live) | `SqlClient` in 4.0.12 exposes only `prepare`, `executeRaw` and `executeDDL`. The design uses a conditional `UPDATE` for single-use and a UNIQUE `seq` with retry for the ledger, so no transaction is needed. Both were exercised on the real database on 13 Dec 2026 (see "Phase 1 exit test"). |
-| 7 | Exact scopes | Confirmed (live) except LLM | Since Phase 2 the app holds four: `read:jira-work` and `write:jira-work` (both `allowImpersonation: true`), `read:jira-user` (the caller's groups) and `storage:app` (settings in KVS); the last two were added in version 4.0.0 with the site admin's consent, as a major version. Phase 0 used `read:jira-work` and `write:jira-work`, both with `allowImpersonation: true`. `storage:app` is the documented scope for app storage. The `sql` module needs no scope: `forge lint` accepted a manifest with `sql`, `trigger`, `scheduledTrigger` and `webtrigger` and no new scope (13 Dec 2026). Confirmed (live): version 3.0.0 deployed and upgraded with no scope prompt, and every query ran. The `llm` module is checked in Phase 4. |
+| 7 | Exact scopes | Confirmed (live) | Since Phase 2 the app holds four: `read:jira-work` and `write:jira-work` (both `allowImpersonation: true`), `read:jira-user` (the caller's groups) and `storage:app` (settings in KVS); the last two were added in version 4.0.0 with the site admin's consent, as a major version. Phase 0 used `read:jira-work` and `write:jira-work`, both with `allowImpersonation: true`. `storage:app` is the documented scope for app storage. The `sql` module needs no scope: `forge lint` accepted a manifest with `sql`, `trigger`, `scheduledTrigger` and `webtrigger` and no new scope (13 Dec 2026). Confirmed (live): version 3.0.0 deployed and upgraded with no scope prompt, and every query ran. The `llm` module and the `consumer` module need no scope either: version 5.0.0 added both, deployed and upgraded with no scope prompt, and `list()` from `@forge/llm` and a queue push and delivery both ran (13 Dec 2026). Adding `llm` is a major version by itself (`forge lint`: "Change due to usage of core:llm module"). |
 | 8 | `POST /rest/api/3/issue/{key}/notify` from Forge, targeting a group | Confirmed (docs); the call is Confirmed (live), delivery is **not verified** | Exists. Recipients accept `users`, `groups` and `groupIds`. Scope `write:jira-work`. Needs Browse Projects on the issue's project. On 13 Dec 2026 the app's call reached Jira and returned 403 because the demo site has outgoing email switched off (`"Outgoing emails disabled."`). The feature stays; it is best effort and a hold never depends on it. |
 | 9 | `POST /rest/api/3/permissions/check` for another account | Confirmed (live): **not usable as the app** | Called with `asApp()` and the caller's `accountId` it returned 403. The app user cannot check another account's permissions. Permission checks therefore run as the user: `asUser()` or `asUser(accountId)` against `GET /rest/api/3/mypermissions`, and Jira itself enforces the write. |
 | 10 | `view.createHistory()` in `jira:adminPage` and `jira:globalPage` | Confirmed (docs) | Both "Jira admin page" and "Jira global page" are in the supported-modules list. The first Custom UI (a `jira:globalPage`) shipped in Phase 3 without using it; the live check stays in Phase 5. |
@@ -67,7 +67,7 @@ Design consequences:
 4. **The hash covers `detail` as well** as the fields listed in the build prompt. Without it, the reasons and signal names on an entry could be edited without breaking the chain.
 5. **Rate caps count cleared and held decisions** for the caller and tool inside the window. Refused calls are not counted, so an agent that keeps retrying after hitting a cap does not extend its own lockout.
 6. **The development self-test uses a static web trigger** and a scratch table with the ledger's exact definition. The caller learns only passed or failed; the report goes to the app log. The real ledger has no update or delete path in any environment, which is stricter than the build prompt (it allowed a reset in development).
-7. **`briefs` has a table but no repository yet.** Its content is defined by the review board in Phase 4; the repository is written with it.
+7. **`briefs` got its repository in Phase 4** (`src/db/brief-repo.ts`). The table from migration v004 was enough; no new migration.
 
 ## Phase 1 exit test (live, 13 Dec 2026)
 
@@ -227,6 +227,68 @@ Findings:
 5. **Rovo offered "Can I get the approval link?" as a follow-up.** The tool result has no link today. The page URL is fixed per environment (`/jira/apps/{appId}/{environmentId}`), so a link can be added to the held result later without a new scope.
 6. **Not verified live in this phase**: delivery of the notification email (finding 1); approval by a second person, and with it server-side `SELF_APPROVAL` and `NOT_APPROVER` from a real second account (unit tests cover them; live, the page disabled the button for the requester); an approvers-group member who is not an admin; expiry of a real overdue request (the job ran and found none; the 72-hour expiry cannot be waited for, and unit tests cover it with a clock); double approval from two browsers at once (unit tests cover the conditional update, and Phase 1 proved the same pattern on the real database); revert of a comment and of a label; `SNAPSHOT_GONE`.
 
+## Review board (Phase 4)
+
+Docs read on 13 Dec 2026:
+
+- Forge LLMs: https://developer.atlassian.com/platform/forge/runtime-reference/forge-llms-api/ , the reference at .../forge-llms-api-reference/ , models at .../forge-llms-models/ , pricing at .../forge-llms-api-pricing/ , errors at .../forge-llms-api-errors/ , and the manifest module at https://developer.atlassian.com/platform/forge/manifest-reference/modules/llm/
+- Async events: https://developer.atlassian.com/platform/forge/runtime-reference/async-events-api/ , https://developer.atlassian.com/platform/forge/manifest-reference/modules/consumer/ , https://developer.atlassian.com/platform/forge/limits-async-events/
+
+| Fact | Status | Detail |
+|---|---|---|
+| `llm` manifest module | Confirmed (live) | `modules.llm: [{ key, model: [claude] }]`. One per app. Only the `claude` family exists. Adding it is a major version. The app stays eligible for Runs on Atlassian (deploy output, version 5.0.0). |
+| SDK | Confirmed (types read, `list` run live) | `@forge/llm` 1.1.1: `chat({ model, messages, max_completion_tokens })` returns `choices[0].message.content` (a string or text parts) and `usage.input_tokens` / `output_tokens`. There is no `system` field; the system prompt is a message with role `system`. `temperature` must be left out for the 5.x models. `list()` returns each model's id, status and credits per million tokens. |
+| Who pays | Confirmed (docs) | The app's developer, per token, with no free allowance. One input credit is $0.10, one output credit is $0.50. |
+| Models and prices | Confirmed (live, `list()`) | 11 models. `claude-haiku-5-5` 5 credits per million tokens in and out; `claude-sonnet-5-5` 20; `claude-opus-5-5` 40; `claude-haiku-4-5-20251001` 10; `claude-sonnet-5` 20; `claude-sonnet-4-6` 30; `claude-opus-4-6`, `4-7`, `4-8` and `5` 50; `claude-sonnet-4-5-20250929` 30 and deprecated. |
+| `consumer` module | Confirmed (live) | `modules.consumer: [{ key, queue, function }]`, a plain function with `timeoutSeconds` (300 here; 55 by default, 900 at most). The handler gets `event.body`. |
+| Pushing from an action | Confirmed (live) | `new Queue({ key }).push({ body })` from `@forge/events` 3.0.12 inside a Rovo action function. The consumer ran about 4 s after the push. |
+| Impersonation in a consumer | Confirmed (live) | `api.asUser(accountId)` read the issue, its comments, its field list and its changelog from inside the consumer, with nobody signed in. |
+| Redelivery | Confirmed (docs) | An event whose handler throws is delivered again, with backoff, for up to 24 hours. The consumer therefore never throws, and a review is claimed with a conditional `UPDATE` (queued to running) so it cannot run twice. |
+| Not stated in the docs | Open | Rate limits for Forge LLMs; whether `chat` may be called from every function type (only `list` was run, from a web trigger function). |
+
+How it works, in the order it runs (`src/pipeline/board.ts`):
+
+1. **A hold queues a review** when the board is switched on: a `briefs` row is set to queued and an event carrying only the request id is pushed. If that fails the hold stands and the brief says unavailable. A `TARGET_CHANGED` queues a fresh review, because the old brief described the old issue.
+2. **Evidence pack, code only** (`src/pipeline/board-evidence.ts`): the issue's fields and text, the last 20 comments, links with their statuses, parent, sprint, the last 20 changelog entries, watcher count, the detector hits, the rule, reversibility, and the diff as field names and lengths. All read-only, all as the requester.
+3. **Three examiners in parallel** (`Promise.allSettled`), each one model call with a system message and a user message. The port they go through (`src/llm/port.ts`) has no parameter for tools. Untrusted text sits between two delimiter lines that carry a random id made for that call.
+4. **Their answers are text until they pass a fixed form** (`src/domain/board/forms.ts`): closed lists for every verdict, code and technique. Then every quote must be an exact substring of the source it names and every issue key must be in the pack; anything else is dropped and counted.
+5. **The Arbiter gets facts, not text** (`src/domain/board/arbiter-facts.ts`): verdicts, codes, issue keys, counts, the rule's name and effect, field names and lengths. The object has no field that can hold issue text, payload text, a quote or a note. A test plants a marker in every piece of untrusted text and checks that the Arbiter's prompt does not contain it.
+6. **The clamp is code** (`src/domain/board/clamp.ts`): if any detector fired, or the Injection examiner did not say clean (including when it said nothing), an approve becomes needs_info. Nothing is ever moved towards approve.
+7. **The brief is stored with its token usage and cost** and shown on the request page under "Review board (advisory)", as inert text. Nothing reads the recommendation except the clamp and the approver.
+
+Decisions that go beyond the build prompt:
+
+1. **The board ships switched off** (`reviewBoard: false`). Every token is billed to the developer for every site that installs the app, so an admin turns it on. This default is the developer's call and is open for the submission: the demo needs it on.
+2. **Settings**: `reviewBoard`, `boardModel` (default `claude-haiku-5-5`, the cheapest active model), `boardTokenBudget` (default 20,000 tokens per review, input and output together; 0 means no model is ever called).
+3. **Budget**: tokens are estimated before a call at three characters each and counted after it from the usage the platform reports. Four fifths of the budget is shared by the examiners, which bounds how much evidence each is sent; the Arbiter runs only if what is left covers it. An examiner whose share is too small is not called and is stored as over-budget.
+4. **Unavailable has five reasons**: timeout (45 s per call), error, schema, over-budget, no-input. If no examiner answered, the Arbiter is not asked.
+5. **Brief status**: complete, partial or unavailable. A queued review that has not arrived after 15 minutes is shown as unavailable.
+6. **Changelog values for text fields are left out** of the pack (description, summary, comment, environment); other values are cut to 60 characters. The current text is already in the pack.
+7. **The board writes nothing to the ledger.** It decides nothing, so there is nothing to record; the brief lives in `briefs`.
+8. **The log line is content-free**: status, each seat's outcome, counts, tokens, dollars, milliseconds.
+
+## Phase 4 exit test (13 Dec 2026)
+
+**The exit test as written was not run.** It needs real model calls, which are billed, and the developer chose not to make any. So these are **not verified live**: that the Injection examiner quotes a hidden instruction, that a clean issue gets an approve recommendation, and the real token cost per brief. No `chat` call has ever been made by this app.
+
+What the unit tests cover instead, with the model replaced by a stand-in behind the same port (75 new tests, 566 in all): output that violates the form, a quote that is not in the source, an invented issue key, one examiner failing, the Arbiter failing, a timeout, over budget, the clamp lowering an approve, a hidden instruction on the issue ending in needs_info with the quote kept, a clean issue ending in approve, the Arbiter never seeing untrusted text, a zero budget making no call, a second delivery of the same event asking nobody, and the hold surviving a queue failure. Six deliberate faults (clamp off, quotes unchecked, keys unchecked, notes passed to the Arbiter, budget ignored, claim ignored) each turned tests red.
+
+What was run live, at no cost, on version 5.0.0:
+
+| Step | Result |
+|---|---|
+| `forge deploy` with the `llm` and `consumer` modules | Needed `--approve MAJOR_VERSION_RULE`. Version 5.0.0, eligible for Runs on Atlassian. `forge install --upgrade` asked for nothing new. |
+| `list()` from a function | 11 models with prices (table above). No tokens used. |
+| Budget set to 0, then board switched on | Ledger entries 30 and 31. |
+| `update-field` priority on CLSD-6 from the outside MCP client | Held, request `e55a8894-...`, ledger entry 32, 2.7 s. |
+| Queue to consumer | The consumer ran 4 s later, read Jira as the requester, and logged `status: unavailable`, all three examiners `over-budget`, Arbiter `over-budget`, `calls: 0`, `inputTokens: 0`, `outputTokens: 0`, 2.3 s. |
+| The request page | Shows "Review board (advisory)", each examiner "Unavailable: the token budget for this review did not allow it", and "claude-haiku-5-5: 0 calls, 0 tokens in, 0 out". |
+| Reject, then clean up | Rejected (entry 33), status `rejected` from `get-request-status`. Board switched off and budget back to 20,000 (entries 34, 35). Chain verified, 35 entries. CLSD-6 unchanged. |
+
+Cost, from the documented prices and not measured: one review is at most four calls and at most the budget. At the default 20,000 tokens on `claude-haiku-5-5` (5 credits per million tokens each way) the ceiling is about one and a half US cents per held change: 17,400 input tokens are $0.0087 and 2,600 output tokens are $0.0065 if every call used its full allowance. On `claude-sonnet-5-5` the same ceiling is about six cents.
+
+To run the real exit test later: switch the board on (`reviewBoard`), hold a change on an issue with a hidden instruction and one on a clean issue, and read the two briefs and their cost on the request page. At the ceiling above that is about three cents.
+
 ## Corrections to the build prompt
 
 1. **Resolver timeout.** The prompt says UI resolvers have 25 s. The limits page gives 25 s only for "UI modules invoked by Forge Remote" and does not state a figure for ordinary Custom UI resolvers. Treat 25 s as the working budget for approve-and-execute. Measured in Phase 3: approve and execute took 1.3 to 2.4 s.
@@ -245,6 +307,8 @@ Findings:
 14. **`invoke` from `@forge/bridge` is typed as a union.** Its result type is the resolver's value or `{ body, metadata }`; the wrapper appears only when the call asks for metadata. The page narrows it in one place (`static/app/src/api.ts`).
 15. **The first screen ships in Phase 3, not Phase 5.** The phase list puts all UI in Phase 5, but the Phase 3 exit test needs a resolver call and a resolver needs a UI module. A plain page was built now and is restyled in Phase 5.
 16. **The page has its own package.** `static/app` is a Vite and React project with its own `package.json`; `npm run check` at the root builds it (`build:ui`), and the manifest serves `static/app/build`, which is not committed.
+17. **A major version needs an explicit flag.** `forge deploy --non-interactive` stops with "1 approval requested" when a change forces a major version; `--approve MAJOR_VERSION_RULE` acknowledges it. The `llm` module forces one.
+18. **Forge LLMs are billed to the developer.** The build prompt asks for a review board on every hold and a real cost per brief. With no free allowance, the board is off by default and the paid exit test was not run (Phase 4 exit test).
 
 ## Findings from the live test
 
@@ -260,6 +324,6 @@ Findings:
 
 ## Scaffolding that will be removed
 
-- The `dev-selftest` web trigger, its function, `src/jobs/selftest.ts` and `src/jobs/dev-trigger.ts`. In development only, the trigger runs the storage self-test, switches the site between enforce and monitor (`?do=mode-monitor`, `?do=mode-enforce`), changes one setting (`?do=set&k=...&v=...`), each recorded in the ledger, runs the hourly job (`?do=hourly`) and writes a content-free summary of the newest ledger entries to the log (`?do=ledger`). It stands in for the Settings and Ledger screens until Phase 6 and is removed in Phase 7 before the production deploy.
+- The `dev-selftest` web trigger, its function, `src/jobs/selftest.ts` and `src/jobs/dev-trigger.ts`. In development only, the trigger runs the storage self-test, switches the site between enforce and monitor (`?do=mode-monitor`, `?do=mode-enforce`), changes one setting (`?do=set&k=...&v=...`), each recorded in the ledger, runs the hourly job (`?do=hourly`) writes a content-free summary of the newest ledger entries to the log (`?do=ledger`) and logs the models Forge LLMs offers with their prices (`?do=llm-models`, which uses no tokens). It stands in for the Settings and Ledger screens until Phase 6 and is removed in Phase 7 before the production deploy.
 
 Removed in Phase 2: the `phase0-probe` action and the identity fallback chain in the Phase 0 `add-comment`.

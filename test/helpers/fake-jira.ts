@@ -3,6 +3,7 @@ import type {
   Actor,
   CommentBody,
   FieldChanges,
+  IssueContext,
   IssueState,
   JiraGateway,
   JiraResult,
@@ -46,6 +47,8 @@ export const ALL_PERMISSIONS = [
 
 export class FakeJira implements JiraGateway {
   issues = new Map<string, FakeIssue>();
+  /** What surrounds an issue: links, parent, sprint, history, watchers. */
+  context = new Map<string, IssueContext>();
   /** Permissions the user does not hold. */
   denied = new Set<string>();
   /** Projects the user can see, with the issue types that can be created in each. */
@@ -116,6 +119,14 @@ export class FakeJira implements JiraGateway {
         delete state.transitions;
         return ok(structuredClone(state) as IssueState);
       }),
+    );
+  }
+
+  issueContext(actor: Actor, issueKey: string) {
+    return this.record('issueContext', actor, [issueKey], () =>
+      this.withIssue(issueKey, () =>
+        ok<IssueContext>(structuredClone(this.context.get(issueKey) ?? { links: [], parent: null, sprint: null, changes: [], watcherCount: 0 })),
+      ),
     );
   }
 

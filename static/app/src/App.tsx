@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from './api';
-import type { ApprovalDetail, ApprovalItem, ChangeItem, Filter, Json, Me, Outcome } from './api';
+import type { ApprovalDetail, ApprovalItem, BoardView, Brief, ChangeItem, Filter, Json, Me, Outcome, Seat } from './api';
 
 /**
  * The working Approvals screen: the queue, one request in full, approve or reject with a
@@ -55,6 +55,155 @@ function Values({ title, values }: { title: string; values: { [key: string]: Jso
   );
 }
 
+const WHY: Record<string, string> = {
+  timeout: 'it did not answer in time',
+  error: 'the call failed',
+  schema: 'its answer was not in the required form and was discarded',
+  'over-budget': 'the token budget for this review did not allow it',
+  'no-input': 'there was nothing for it to work from',
+};
+const why = (reason: string): string => WHY[reason] ?? reason;
+const percent = (confidence: number): string => `${Math.round(confidence * 100)}%`;
+
+function SeatBlock<T>({ name, seat, children }: { name: string; seat: Seat<T>; children: (result: T) => React.ReactNode }) {
+  return (
+    <div className="seat">
+      <h4>{name}</h4>
+      {seat.ok ? (
+        <>
+          {children(seat.result)}
+          {seat.dropped > 0 && (
+            <p className="muted">
+              {seat.dropped} claim{seat.dropped === 1 ? '' : 's'} removed: a quote that is not in the text, or an issue that is not in the evidence.
+            </p>
+          )}
+        </>
+      ) : (
+        <p className="muted">Unavailable: {why(seat.reason)}.</p>
+      )}
+    </div>
+  );
+}
+
+function BriefBlock({ brief }: { brief: Brief }) {
+  const { arbiter, examiners } = brief;
+  return (
+    <>
+      {arbiter.ok ? (
+        <div className="seat">
+          <h4>
+            Recommendation: <span className={`rec ${arbiter.recommendation}`}>{arbiter.recommendation.replace('_', ' ')}</span>
+          </h4>
+          {arbiter.clamped && (
+            <p className="muted">
+              The model said “{arbiter.modelRecommendation}”. A rule lowered that: a detector fired or the injection check was not clean, and a model
+              cannot recommend approval over a rule.
+            </p>
+          )}
+          <p>{arbiter.summary}</p>
+          {arbiter.keyRisks.length > 0 && (
+            <>
+              <p className="muted">Risks</p>
+              <ul>
+                {arbiter.keyRisks.map((risk, index) => (
+                  <li key={index}>{risk}</li>
+                ))}
+              </ul>
+            </>
+          )}
+          {arbiter.questionsForApprover.length > 0 && (
+            <>
+              <p className="muted">Questions for you</p>
+              <ul>
+                {arbiter.questionsForApprover.map((question, index) => (
+                  <li key={index}>{question}</li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      ) : (
+        <p className="muted">No summary: {why(arbiter.reason)}.</p>
+      )}
+
+      {examiners === null ? (
+        <p className="muted">The examiners were not asked.</p>
+      ) : (
+        <>
+          <SeatBlock name="Injection examiner" seat={examiners.injection}>
+            {(result) => (
+              <>
+                <p>
+                  Verdict: <strong>{result.verdict}</strong> <span className="muted">(confidence {percent(result.confidence)})</span>
+                </p>
+                {result.spans.map((span, index) => (
+                  <div key={index}>
+                    <span className="muted">
+                      {span.technique}, in the {span.source === 'payload' ? 'text to be written' : 'issue'}:
+                    </span>
+                    <pre>{span.quote}</pre>
+                  </div>
+                ))}
+              </>
+            )}
+          </SeatBlock>
+          <SeatBlock name="Context examiner" seat={examiners.context}>
+            {(result) => (
+              <>
+                <p>
+                  Fit: <strong>{result.fit}</strong> <span className="muted">(confidence {percent(result.confidence)})</span>
+                </p>
+                <ul>
+                  {result.findings.map((finding, index) => (
+                    <li key={index}>
+                      <code>{finding.code}</code> {finding.issueKeys.join(', ')} {finding.note}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </SeatBlock>
+          <SeatBlock name="Impact examiner" seat={examiners.impact}>
+            {(result) => (
+              <>
+                <p>
+                  Blast radius: <strong>{result.blastRadius}</strong> <span className="muted">(confidence {percent(result.confidence)})</span>
+                  {result.affectedIssueKeys.length > 0 && <> Affects {result.affectedIssueKeys.join(', ')}.</>}
+                </p>
+                <ul>
+                  {result.findings.map((finding, index) => (
+                    <li key={index}>
+                      <code>{finding.code}</code> {finding.note}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </SeatBlock>
+        </>
+      )}
+      <p className="muted">
+        {brief.model}: {brief.usage.calls} call{brief.usage.calls === 1 ? '' : 's'}, {brief.usage.inputTokens} tokens in, {brief.usage.outputTokens} out
+        {brief.usage.estimated ? ' (partly estimated)' : ''}
+        {brief.cost !== null && `, ${brief.cost.usd.toFixed(4)}`}.
+      </p>
+    </>
+  );
+}
+
+function Board({ board }: { board: BoardView }) {
+  return (
+    <>
+      <h3>Review board (advisory)</h3>
+      <p className="muted">Advice from AI models that have no tools. It cannot approve, reject or change anything. You decide.</p>
+      {board.state === 'off' && <p className="muted">The review board was not asked about this change.</p>}
+      {(board.state === 'queued' || board.state === 'running') && <p className="muted">The review board is looking at this change…</p>}
+      {board.state === 'unavailable' && <p className="muted">No review arrived for this change. You can decide without one.</p>}
+      {board.state === 'ready' && <BriefBlock brief={board.brief} />}
+    </>
+  );
+}
+
 function Detail({ id, onDecided }: { id: string; onDecided: () => void }) {
   const [request, setRequest] = useState<ApprovalDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -78,6 +227,14 @@ function Detail({ id, onDecided }: { id: string; onDecided: () => void }) {
     setNote('');
     void load();
   }, [load]);
+
+  // While a review is on its way, look again every few seconds.
+  const waiting = request !== null && (request.board.state === 'queued' || request.board.state === 'running');
+  useEffect(() => {
+    if (!waiting) return undefined;
+    const timer = setTimeout(() => void load(), 5000);
+    return () => clearTimeout(timer);
+  }, [waiting, request, load]);
 
   const decide = async (kind: 'approve' | 'reject') => {
     setBusy(true);
@@ -171,6 +328,8 @@ function Detail({ id, onDecided }: { id: string; onDecided: () => void }) {
           </tbody>
         </table>
       )}
+
+      <Board board={request.board} />
 
       <Banner outcome={outcome} />
 

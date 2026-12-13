@@ -14,6 +14,7 @@ export const getRequestStatus = getRequestStatusHandler;
 export const listMyRequests = listMyRequestsHandler;
 
 // Jobs.
+export { boardConsumerHandler as boardConsumer } from './jobs/board-consumer';
 export { bootstrapHandler as bootstrap } from './jobs/bootstrap';
 export { dailyCheckHandler as dailyCheck } from './jobs/daily-check';
 export { devTriggerHandler as devTrigger } from './jobs/dev-trigger';

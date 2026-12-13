@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import type { StoredBrief } from '../db/brief-repo';
+import type { Brief } from '../domain/board/brief';
 import type { Json } from '../domain/ledger/canonical';
 import { mayDecide } from '../domain/requests/authorize';
 import { isOverdue } from '../domain/requests/lifecycle';
@@ -116,6 +118,25 @@ export interface ApprovalDetail extends ApprovalItem {
   reversible: boolean;
   /** Whether the caller could approve this right now. */
   canDecide: boolean;
+  /** The review board's advice, or where it stands. Advisory: nothing acts on it. */
+  board: BoardView;
+}
+
+/**
+ * off: the board was not asked about this change. queued, running: a brief is on its way.
+ * ready: a brief is stored (it may itself say that seats were unavailable).
+ * unavailable: a review was queued and never arrived.
+ */
+export type BoardView = { state: 'off' | 'queued' | 'running' | 'unavailable' } | { state: 'ready'; brief: Brief };
+
+/** A review that has not arrived after this long is not coming: the consumer's limit is 5 minutes. */
+const BOARD_PATIENCE_MS = 15 * 60_000;
+
+export function boardView(stored: StoredBrief | null, now: number): BoardView {
+  if (stored === null) return { state: 'off' };
+  if (stored.brief !== null) return { state: 'ready', brief: stored.brief };
+  if (stored.status !== 'queued' && stored.status !== 'running') return { state: 'unavailable' };
+  return now - stored.updatedAt > BOARD_PATIENCE_MS ? { state: 'unavailable' } : { state: stored.status };
 }
 
 const detailSchema = z.object({ requestId: z.string().trim().min(1).max(64) });
@@ -150,6 +171,7 @@ export async function getApproval(deps: PipelineDeps, payload: unknown, caller: 
       failureReason: request.failureReason,
       reversible: reversible(request.tool),
       canDecide: status === 'pending' && allowed.ok,
+      board: boardView(await deps.briefs.get(request.id).catch(() => null), now),
     },
   };
 }

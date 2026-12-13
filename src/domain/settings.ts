@@ -28,6 +28,15 @@ const fields = {
   notifyApprovers: z.boolean(),
   /** How long before/after snapshots are kept for reverts. Ledger entries are kept forever. */
   snapshotRetentionDays: z.number().int().min(1).max(365),
+  /**
+   * Whether held changes are sent to the review board. Every token the board uses is billed
+   * to the app's developer, so it is off until an admin turns it on.
+   */
+  reviewBoard: z.boolean(),
+  /** The Forge LLM model id the board's examiners and Arbiter run on. */
+  boardModel: z.string().regex(/^claude-[a-z0-9-]{2,60}$/),
+  /** Tokens one review may use, input and output together. Zero means no model is ever called. */
+  boardTokenBudget: z.number().int().min(0).max(200_000),
 };
 
 export const settingsSchema = z.object(fields);
@@ -41,6 +50,9 @@ export const DEFAULT_SETTINGS: Settings = {
   fourEyes: true,
   notifyApprovers: true,
   snapshotRetentionDays: 30,
+  reviewBoard: false,
+  boardModel: 'claude-haiku-5-5',
+  boardTokenBudget: 20_000,
 };
 
 export function parseSettings(stored: unknown): Settings {
@@ -57,6 +69,9 @@ export function parseSettings(stored: unknown): Settings {
     fourEyes: pick('fourEyes'),
     notifyApprovers: pick('notifyApprovers'),
     snapshotRetentionDays: pick('snapshotRetentionDays'),
+    reviewBoard: pick('reviewBoard'),
+    boardModel: pick('boardModel'),
+    boardTokenBudget: pick('boardTokenBudget'),
   };
 }
 

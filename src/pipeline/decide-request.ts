@@ -7,6 +7,7 @@ import type { HoldRequest, RequestStatus } from '../domain/requests/model';
 import { execute, prepare } from '../jira/executor';
 import type { JsonObject } from '../jira/executor';
 import type { Actor } from '../jira/gateway';
+import { queueReview } from './board-queue';
 import type { Caller, PipelineDeps } from './deps';
 import { loadRole } from './roles';
 import { executionDetail, targetHits } from './run';
@@ -162,6 +163,8 @@ async function approve(deps: PipelineDeps, request: HoldRequest, approver: strin
       return result(false, 'NOT_PENDING', 'This request was decided by someone else a moment ago.', request.status);
     }
     const { entry } = await deps.ledger.append(row(request, approver, now, { event: 'target-changed', detail: { fields } }));
+    // The brief described the old state of the issue, so the board is asked again.
+    await queueReview(deps, await deps.settings.load(), request.id, now);
     return result(
       false,
       'TARGET_CHANGED',

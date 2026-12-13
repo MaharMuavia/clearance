@@ -230,6 +230,19 @@ modules:
     - key: clearance-db
       engine: mysql
 
+  # The review board's models. Forge-hosted, so no data leaves Atlassian. Advisory only:
+  # the code that calls them offers no tools, and no model output grants or executes a write.
+  llm:
+    - key: clearance-llm
+      model:
+        - claude
+
+  # The review board runs here, off the request path, when a change is put on hold.
+  consumer:
+    - key: review-board-consumer
+      queue: review-board
+      function: board-consumer-fn
+
   # Migrations and default rules. Minor deploys send no lifecycle event, so the hourly
   # trigger is what brings an existing installation's schema up to date.
   trigger:
@@ -286,6 +299,9 @@ modules:
       handler: index.getRequestStatus
     - key: list-my-requests-fn
       handler: index.listMyRequests
+    - key: board-consumer-fn
+      handler: index.boardConsumer
+      timeoutSeconds: 300
     - key: bootstrap-fn
       handler: index.bootstrap
     - key: daily-check-fn

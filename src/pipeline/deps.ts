@@ -1,3 +1,4 @@
+import type { BriefRepo } from '../db/brief-repo';
 import type { LedgerRepo } from '../db/ledger-repo';
 import type { PolicyRepo } from '../db/policy-repo';
 import type { RequestRepo } from '../db/request-repo';
@@ -15,6 +16,9 @@ export interface PipelineDeps {
     'insert' | 'get' | 'findPending' | 'listByRequester' | 'transition' | 'refreshTarget' | 'listOverdue' | 'listByStatus'
   >;
   snapshots: Pick<SnapshotRepo, 'insert' | 'getByLedgerSeq' | 'listRecent' | 'markReverted' | 'unmarkReverted' | 'purgeBefore'>;
+  briefs: BriefRepo;
+  /** The queue in front of the review board. Rejects when the event could not be queued. */
+  board: { enqueue(requestId: string): Promise<void> };
   settings: { load(): Promise<Settings> };
   /** Epoch milliseconds. */
   now(): number;
