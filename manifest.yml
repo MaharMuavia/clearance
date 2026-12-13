@@ -89,11 +89,62 @@ modules:
           description: Set to true only if the user explicitly asks for a test
             notification email to be sent to themselves.
 
+  sql:
+    - key: clearance-db
+      engine: mysql
+
+  # Migrations and default rules. Minor deploys send no lifecycle event, so the hourly
+  # trigger is what brings an existing installation's schema up to date.
+  trigger:
+    - key: bootstrap-on-install
+      function: bootstrap-fn
+      events:
+        - avi:forge:installed:app
+        - avi:forge:upgraded:app
+
+  scheduledTrigger:
+    - key: bootstrap-hourly
+      function: bootstrap-fn
+      interval: hour
+    - key: chain-check-daily
+      function: daily-check-fn
+      interval: day
+
+  # Development only: the handler answers "unavailable" in every other environment.
+  # Static on purpose: a dynamic web trigger is not eligible for Runs on Atlassian.
+  # The response is one of three fixed bodies; the full report goes to the app log.
+  webtrigger:
+    - key: dev-selftest
+      function: selftest-fn
+      urlFormat: v2
+      response:
+        type: static
+        outputs:
+          - key: passed
+            statusCode: 200
+            contentType: application/json
+            body: '{"selftest":"passed"}'
+          - key: failed
+            statusCode: 500
+            contentType: application/json
+            body: '{"selftest":"failed"}'
+          - key: unavailable
+            statusCode: 404
+            contentType: application/json
+            body: '{"selftest":"unavailable"}'
+
   function:
     - key: add-comment-fn
       handler: index.addComment
     - key: phase0-probe-fn
       handler: index.phase0Probe
+    - key: bootstrap-fn
+      handler: index.bootstrap
+    - key: daily-check-fn
+      handler: index.dailyCheck
+      timeoutSeconds: 300
+    - key: selftest-fn
+      handler: index.selfTest
 
 permissions:
   scopes:
