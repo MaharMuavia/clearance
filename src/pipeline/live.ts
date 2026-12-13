@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Queue } from '@forge/events';
+import { chainCheckRepo } from '../db/chain-check-repo';
 import { briefRepo } from '../db/brief-repo';
 import { ledgerRepo } from '../db/ledger-repo';
 import { policyRepo } from '../db/policy-repo';
@@ -7,6 +8,7 @@ import { requestRepo } from '../db/request-repo';
 import { settingsStore } from '../db/settings-store';
 import { snapshotRepo } from '../db/snapshot-repo';
 import { forgeSql } from '../db/sql';
+import { seedDefaultRules } from '../jobs/bootstrap';
 import { jiraClient } from '../jira/client';
 import type { PipelineDeps } from './deps';
 
@@ -20,6 +22,8 @@ export const liveDeps: PipelineDeps = {
   policies: policyRepo(forgeSql),
   requests: requestRepo(forgeSql),
   snapshots: snapshotRepo(forgeSql),
+  checks: chainCheckRepo(forgeSql),
+  seedDefaults: (now) => seedDefaultRules(forgeSql, now),
   briefs: briefRepo(forgeSql),
   board: {
     async enqueue(requestId) {

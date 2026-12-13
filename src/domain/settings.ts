@@ -37,6 +37,10 @@ const fields = {
   boardModel: z.string().regex(/^claude-[a-z0-9-]{2,60}$/),
   /** Tokens one review may use, input and output together. Zero means no model is ever called. */
   boardTokenBudget: z.number().int().min(0).max(200_000),
+  /** Setup checklist: an admin has chosen who approves (a group, or Jira admins only). */
+  setupApprovers: z.boolean(),
+  /** Setup checklist: an admin has chosen between enforce and monitor. */
+  setupMode: z.boolean(),
 };
 
 export const settingsSchema = z.object(fields);
@@ -53,6 +57,8 @@ export const DEFAULT_SETTINGS: Settings = {
   reviewBoard: false,
   boardModel: 'claude-haiku-5-5',
   boardTokenBudget: 20_000,
+  setupApprovers: false,
+  setupMode: false,
 };
 
 export function parseSettings(stored: unknown): Settings {
@@ -72,6 +78,8 @@ export function parseSettings(stored: unknown): Settings {
     reviewBoard: pick('reviewBoard'),
     boardModel: pick('boardModel'),
     boardTokenBudget: pick('boardTokenBudget'),
+    setupApprovers: pick('setupApprovers'),
+    setupMode: pick('setupMode'),
   };
 }
 

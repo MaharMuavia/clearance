@@ -1,0 +1,1165 @@
+@import './tokens.css';
+
+/* ---------- Base ---------- */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--paper);
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 15px;
+  line-height: 1.5;
+  font-weight: 400;
+  font-stretch: 100%;
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+h4,
+p,
+dl,
+dd,
+ul,
+ol,
+figure {
+  margin: 0;
+}
+
+ul,
+ol {
+  padding: 0;
+  list-style: none;
+}
+
+a {
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+::selection {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+/* ---------- Type roles ---------- */
+
+.ck-title {
+  font-stretch: 125%;
+  font-weight: 800;
+  font-size: 22px;
+  line-height: 1.15;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.ck-heading {
+  font-stretch: 110%;
+  font-weight: 650;
+  font-size: 20px;
+  line-height: 1.25;
+}
+
+.ck-heading.lg {
+  font-size: 28px;
+}
+
+.ck-label {
+  font-stretch: 85%;
+  font-weight: 600;
+  font-size: 11px;
+  line-height: 1.4;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.ck-mono {
+  font-family: var(--mono);
+  font-weight: 450;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.ck-muted {
+  color: var(--muted);
+}
+
+.ck-small {
+  font-size: 13px;
+}
+
+.ck-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- Layout ---------- */
+
+.ck-stack {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--u) * 2);
+}
+
+.ck-stack.sm {
+  gap: var(--u);
+}
+
+.ck-stack.lg {
+  gap: calc(var(--u) * 4);
+}
+
+.ck-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--u);
+}
+
+.ck-row.between {
+  justify-content: space-between;
+}
+
+.ck-row.top {
+  align-items: flex-start;
+}
+
+.ck-grid {
+  display: grid;
+  gap: calc(var(--u) * 3);
+}
+
+.ck-grid.two {
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+}
+
+.ck-grid.four {
+  grid-template-columns: repeat(auto-fit, minmax(min(132px, 100%), 1fr));
+  gap: 0;
+}
+
+/* A sheet of paper on the desk: surface, hairline, no shadow. */
+.ck-sheet {
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+  padding: calc(var(--u) * 3);
+}
+
+.ck-sheet.flush {
+  padding: 0;
+}
+
+.ck-rule {
+  border: 0;
+  border-top: 1px solid var(--hairline);
+  margin: 0;
+}
+
+.ck-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--u);
+  padding-bottom: var(--u);
+  border-bottom: 1px solid var(--ink);
+  margin-bottom: calc(var(--u) * 2);
+}
+
+/* Label over value, in ruled rows: a customs form. */
+.ck-form {
+  display: grid;
+  grid-template-columns: minmax(120px, max-content) 1fr;
+}
+
+.ck-form > dt,
+.ck-form > dd {
+  padding: var(--u) 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.ck-form > dt {
+  padding-right: calc(var(--u) * 3);
+  padding-top: 11px;
+}
+
+.ck-num {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+@media (max-width: 560px) {
+  .ck-form {
+    grid-template-columns: 1fr;
+  }
+
+  .ck-form > dt {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+
+  .ck-form > dd {
+    padding-top: 2px;
+  }
+}
+
+.ck-form > dt:last-of-type,
+.ck-form > dd:last-of-type {
+  border-bottom: 0;
+}
+
+/* ---------- Icons ---------- */
+
+.ck-icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vertical-align: -3px;
+}
+
+.ck-icon.lg {
+  width: 20px;
+  height: 20px;
+}
+
+/* ---------- Verdict colours ---------- */
+
+.v-cleared {
+  --v: var(--cleared);
+  --v-text: var(--cleared);
+}
+
+.v-held {
+  --v: var(--held);
+  --v-text: var(--held-text);
+}
+
+.v-refused {
+  --v: var(--refused);
+  --v-text: var(--refused);
+}
+
+.v-neutral {
+  --v: var(--muted);
+  --v-text: var(--muted);
+}
+
+/* ---------- Stamp ---------- */
+
+.ck-stamp {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  transform: rotate(-2deg);
+  transform-origin: center;
+  animation: ck-stamp-land 200ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+
+.ck-stamp-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px 3px;
+  border: 2px solid var(--v);
+  border-radius: var(--radius);
+  color: var(--v);
+  font-stretch: 125%;
+  font-weight: 800;
+  font-size: 20px;
+  line-height: 1.2;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.ck-stamp.sm .ck-stamp-box {
+  font-size: 12px;
+  padding: 2px 7px 1px;
+  gap: 4px;
+  border-width: 1.5px;
+  color: var(--v-text);
+}
+
+.ck-stamp.sm {
+  animation: none;
+}
+
+.ck-stamp.sm .ck-icon {
+  width: 12px;
+  height: 12px;
+  stroke-width: 2;
+}
+
+.ck-stamp.lg .ck-stamp-box {
+  font-size: 30px;
+  padding: 6px 18px 4px;
+  border-width: 3px;
+}
+
+.ck-stamp.lg .ck-icon {
+  width: 26px;
+  height: 26px;
+  stroke-width: 2;
+}
+
+@media (max-width: 560px) {
+  .ck-stamp.lg .ck-stamp-box {
+    font-size: 22px;
+    padding: 4px 12px 3px;
+  }
+}
+
+.ck-stamp.dashed .ck-stamp-box {
+  border-style: dashed;
+}
+
+.ck-stamp-caption {
+  font-stretch: 85%;
+  font-weight: 600;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--v-text);
+}
+
+@keyframes ck-stamp-land {
+  from {
+    transform: rotate(-2deg) scale(1.45);
+    opacity: 0;
+  }
+  to {
+    transform: rotate(-2deg) scale(1);
+    opacity: 1;
+  }
+}
+
+/* ---------- Tags ---------- */
+
+.ck-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+  font-stretch: 85%;
+  font-weight: 600;
+  font-size: 11px;
+  line-height: 18px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.ck-tag.ink {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.ck-tag.verdict {
+  border-color: var(--v);
+  color: var(--v-text);
+}
+
+/* ---------- Buttons and fields ---------- */
+
+.ck-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--ink);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-stretch: 100%;
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+  text-decoration: none;
+  transition:
+    background-color 120ms,
+    color 120ms;
+}
+
+.ck-button:hover:not(:disabled) {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.ck-button.primary {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.ck-button.primary:hover:not(:disabled) {
+  background: var(--cleared);
+  border-color: var(--cleared);
+  color: var(--surface);
+}
+
+.ck-button.danger {
+  border-color: var(--refused);
+  color: var(--refused);
+}
+
+.ck-button.danger:hover:not(:disabled) {
+  background: var(--refused);
+  color: var(--surface);
+}
+
+.ck-button.quiet {
+  border-color: var(--hairline);
+  font-weight: 500;
+}
+
+.ck-button.quiet:hover:not(:disabled) {
+  border-color: var(--ink);
+}
+
+.ck-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ck-link {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.ck-link:hover {
+  text-decoration-thickness: 2px;
+}
+
+.ck-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ck-field > .ck-hint {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.ck-input,
+.ck-textarea,
+.ck-select {
+  width: 100%;
+  max-width: 560px;
+  padding: 7px 10px;
+  border: 1px solid var(--muted);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+}
+
+.ck-textarea {
+  min-height: 72px;
+  resize: vertical;
+}
+
+.ck-input:focus-visible,
+.ck-textarea:focus-visible,
+.ck-select:focus-visible {
+  outline-offset: 0;
+  border-color: var(--ink);
+}
+
+.ck-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--u);
+  padding: calc(var(--u) * 1.5);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.ck-choice:has(input:checked) {
+  border-color: var(--ink);
+  background: var(--paper);
+}
+
+.ck-choice input {
+  margin: 4px 0 0;
+  accent-color: var(--ink);
+}
+
+/* ---------- Segmented tabs ---------- */
+
+.ck-tabs {
+  display: inline-flex;
+  border: 1px solid var(--ink);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.ck-tab {
+  padding: 5px 14px;
+  border: 0;
+  border-right: 1px solid var(--ink);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.ck-tab:last-child {
+  border-right: 0;
+}
+
+.ck-tab[data-state='active'] {
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 600;
+}
+
+.ck-tab:focus-visible {
+  outline-offset: -4px;
+}
+
+.ck-tab[data-state='active']:focus-visible {
+  outline-color: var(--paper);
+}
+
+/* ---------- Table ---------- */
+
+.ck-table-wrap {
+  overflow-x: auto;
+}
+
+.ck-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+/* On a narrow frame a table keeps its shape and scrolls sideways. */
+.ck-table-wrap > .ck-table {
+  min-width: 560px;
+}
+
+.ck-table .ck-mono {
+  white-space: nowrap;
+}
+
+.ck-table caption {
+  text-align: left;
+}
+
+.ck-table th {
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--ink);
+  text-align: left;
+  font-stretch: 85%;
+  font-weight: 600;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.ck-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--hairline);
+  vertical-align: top;
+}
+
+.ck-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.ck-table tr.clickable {
+  cursor: pointer;
+}
+
+.ck-table tr.clickable:hover td {
+  background: var(--paper);
+}
+
+.ck-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- States ---------- */
+
+.ck-state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--u);
+  padding: calc(var(--u) * 4) calc(var(--u) * 3);
+  border: 1px dashed var(--hairline);
+  border-radius: var(--radius);
+}
+
+.ck-state.error {
+  border-style: solid;
+  border-color: var(--refused);
+}
+
+.ck-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: calc(var(--u) * 3) 0;
+}
+
+.ck-skeleton > span {
+  display: block;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--hairline);
+  animation: ck-pulse 1.2s ease-in-out infinite alternate;
+}
+
+.ck-skeleton > span:nth-child(1) {
+  width: 38%;
+}
+
+.ck-skeleton > span:nth-child(2) {
+  width: 72%;
+  animation-delay: 120ms;
+}
+
+.ck-skeleton > span:nth-child(3) {
+  width: 55%;
+  animation-delay: 240ms;
+}
+
+@keyframes ck-pulse {
+  from {
+    opacity: 0.45;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.ck-notice {
+  display: flex;
+  gap: var(--u);
+  padding: calc(var(--u) * 1.5) calc(var(--u) * 2);
+  border: 1px solid var(--v, var(--hairline));
+  border-left-width: 4px;
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.ck-notice > .ck-icon {
+  color: var(--v, var(--muted));
+  margin-top: 3px;
+}
+
+/* ---------- Diff ---------- */
+
+.ck-diff {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.ck-diff-side {
+  padding: calc(var(--u) * 1.5) calc(var(--u) * 2);
+  min-width: 0;
+}
+
+.ck-diff-side + .ck-diff-side {
+  border-left: 1px solid var(--hairline);
+}
+
+.ck-diff-text {
+  margin-top: 4px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+
+.ck-diff del {
+  color: var(--refused);
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
+}
+
+.ck-diff ins {
+  color: var(--cleared);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+  font-weight: 600;
+}
+
+@media (max-width: 640px) {
+  .ck-diff {
+    grid-template-columns: 1fr;
+  }
+
+  .ck-diff-side + .ck-diff-side {
+    border-left: 0;
+    border-top: 1px solid var(--hairline);
+  }
+}
+
+/* Text that came from an issue or an agent. Always inert, always visibly quoted. */
+.ck-quote {
+  margin: 4px 0 0;
+  padding: 6px 10px;
+  border-left: 2px solid var(--v, var(--muted));
+  background: var(--paper);
+  font-family: var(--mono);
+  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Board strip ---------- */
+
+.ck-board {
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.ck-board-cols {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.ck-board-col {
+  padding: calc(var(--u) * 2);
+  border-top: 3px solid var(--agent);
+  min-width: 0;
+}
+
+.ck-board-col + .ck-board-col {
+  border-left: 1px solid var(--hairline);
+}
+
+.ck-board-col.context {
+  --agent: var(--agent-context);
+}
+
+.ck-board-col.injection {
+  --agent: var(--agent-injection);
+}
+
+.ck-board-col.impact {
+  --agent: var(--agent-impact);
+}
+
+.ck-board-name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--u);
+  color: var(--agent);
+  font-stretch: 110%;
+  font-weight: 650;
+}
+
+.ck-board-verdict {
+  margin-top: var(--u);
+  font-stretch: 110%;
+  font-weight: 650;
+  font-size: 18px;
+  text-transform: capitalize;
+}
+
+.ck-board-findings > li {
+  padding-top: var(--u);
+  margin-top: var(--u);
+  border-top: 1px solid var(--hairline);
+  font-size: 14px;
+}
+
+.ck-board-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: calc(var(--u) * 2);
+  padding: calc(var(--u) * 2);
+  border-top: 1px solid var(--ink);
+}
+
+.ck-board-bar > .grow {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.ck-board-foot {
+  padding: var(--u) calc(var(--u) * 2);
+  border-top: 1px solid var(--hairline);
+  font-size: 13px;
+  color: var(--muted);
+}
+
+@media (max-width: 760px) {
+  .ck-board-cols {
+    grid-template-columns: 1fr;
+  }
+
+  .ck-board-col + .ck-board-col {
+    border-left: 0;
+  }
+}
+
+/* ---------- Chain rail ---------- */
+
+.ck-chain {
+  position: relative;
+}
+
+.ck-chain-arcs {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 28px;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 3;
+}
+
+.ck-chain-node {
+  position: relative;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  height: 64px;
+}
+
+/* The rail: a line into each node from the newer entry, and out of it to the older one. */
+.ck-chain-node::before,
+.ck-chain-node::after {
+  content: '';
+  position: absolute;
+  left: 41px;
+  border-left: 2px solid var(--ink);
+}
+
+.ck-chain-node::before {
+  top: 0;
+  height: 20px;
+}
+
+.ck-chain-node::after {
+  top: 20px;
+  bottom: 0;
+}
+
+.ck-chain-node:first-child::before,
+.ck-chain-node:last-child::after {
+  display: none;
+}
+
+/* A link whose hash does not match is drawn broken. */
+.ck-chain-node.broken::after {
+  top: 34px;
+  bottom: 8px;
+  border-left: 2px dashed var(--refused);
+}
+
+.ck-chain-body {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  padding: 10px 8px 0 8px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  border-radius: var(--radius);
+}
+
+.ck-chain-body:hover {
+  background: var(--paper);
+}
+
+.ck-chain-dot {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin-top: 4px;
+  border: 2px solid var(--v, var(--ink));
+  border-radius: 50%;
+  background: var(--surface);
+}
+
+.ck-chain-node.filled .ck-chain-dot {
+  background: var(--v, var(--ink));
+}
+
+.ck-chain-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.ck-chain-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  font-size: 14px;
+}
+
+.ck-chain-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.ck-chain-break {
+  color: var(--refused);
+  font-weight: 600;
+}
+
+/* ---------- Drawer ---------- */
+
+.ck-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: color-mix(in srgb, var(--ink) 35%, transparent);
+  animation: ck-fade 160ms ease-out;
+}
+
+.ck-drawer {
+  position: fixed;
+  z-index: 21;
+  top: 0;
+  right: 0;
+  width: min(440px, 100%);
+  height: 100%;
+  max-height: 100vh;
+  overflow-y: auto;
+  padding: calc(var(--u) * 3);
+  background: var(--surface);
+  border-left: 1px solid var(--ink);
+  animation: ck-slide 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes ck-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes ck-slide {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+}
+
+/* ---------- Tooltip ---------- */
+
+.ck-tooltip {
+  max-width: 320px;
+  padding: 6px 10px;
+  border-radius: var(--radius);
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 13px;
+  line-height: 1.4;
+  z-index: 30;
+}
+
+/* ---------- Charts ---------- */
+
+.ck-chart text {
+  fill: var(--muted);
+  font-family: var(--font);
+  font-stretch: 85%;
+  font-weight: 600;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+
+.ck-chart .axis {
+  stroke: var(--ink);
+  stroke-width: 1;
+}
+
+.ck-chart .grid {
+  stroke: var(--hairline);
+  stroke-width: 1;
+}
+
+.ck-chart .bar-cleared {
+  fill: var(--cleared);
+}
+
+.ck-chart .bar-held {
+  fill: var(--held);
+}
+
+.ck-chart .bar-refused {
+  fill: var(--refused);
+}
+
+.ck-chart .bar-not-enforced {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1;
+  stroke-dasharray: 3 2;
+}
+
+.ck-chart .bar-ink {
+  fill: var(--ink);
+}
+
+.ck-chart .track {
+  fill: var(--hairline);
+}
+
+.ck-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.ck-legend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 1px;
+  background: var(--v);
+}
+
+.ck-legend i.dashed {
+  background: none;
+  border: 1px dashed var(--muted);
+}
+
+/* ---------- Motion ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* ---------- Signals ---------- */
+
+.ck-signals > li {
+  padding: calc(var(--u) * 2) calc(var(--u) * 3);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.ck-signals > li:last-child {
+  border-bottom: 0;
+}
+
+/* ---------- Lists inside the board, ranked bars ---------- */
+
+.ck-board-list {
+  padding-left: 18px;
+  list-style: square;
+}
+
+.ck-rank > li {
+  display: grid;
+  grid-template-columns: minmax(96px, 1fr) minmax(60px, 2fr) 36px;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--hairline);
+  font-size: 14px;
+}
+
+.ck-rank > li:last-child {
+  border-bottom: 0;
+}
+
+.ck-rank svg {
+  width: 100%;
+  height: 6px;
+}
+
+.ck-rank > li > :last-child {
+  text-align: right;
+}
+
+.ck-chain ol {
+  margin: 0;
+}
+
+.ck-chain-line,
+.ck-chain-meta {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-wrap: nowrap;
+}
+
+.ck-chain-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}

@@ -9,7 +9,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "check": "npm run typecheck && npm run lint && npm run test && npm run build:ui",
-    "build:ui": "npm --prefix static/app run build"
+    "build:ui": "npm --prefix static run build"
   },
   "dependencies": {
     "@forge/api": "^8.6.0",

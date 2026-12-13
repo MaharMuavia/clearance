@@ -1,3 +1,4 @@
+import type { ChainCheckRepo } from '../db/chain-check-repo';
 import type { BriefRepo } from '../db/brief-repo';
 import type { LedgerRepo } from '../db/ledger-repo';
 import type { PolicyRepo } from '../db/policy-repo';
@@ -9,7 +10,10 @@ import type { JiraGateway } from '../jira/gateway';
 /** Everything the pipeline touches outside its own logic, so tests can replace all of it. */
 export interface PipelineDeps {
   jira: JiraGateway;
-  ledger: Pick<LedgerRepo, 'append' | 'countDecisionsSince' | 'get'>;
+  ledger: Pick<LedgerRepo, 'append' | 'countDecisionsSince' | 'get' | 'query' | 'decisionCounts'>;
+  checks: Pick<ChainCheckRepo, 'latest'>;
+  /** Seeds the default rules if the site has never had any. Resolves to how many were added. */
+  seedDefaults(now: number): Promise<number>;
   policies: Pick<PolicyRepo, 'list' | 'touchMatched'>;
   requests: Pick<
     RequestRepo,
@@ -19,7 +23,7 @@ export interface PipelineDeps {
   briefs: BriefRepo;
   /** The queue in front of the review board. Rejects when the event could not be queued. */
   board: { enqueue(requestId: string): Promise<void> };
-  settings: { load(): Promise<Settings> };
+  settings: { load(): Promise<Settings>; save(settings: Settings): Promise<void> };
   /** Epoch milliseconds. */
   now(): number;
   newId(): string;

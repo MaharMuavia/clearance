@@ -1,563 +1,131 @@
-import { useCallback, useEffect, useState } from 'react';
+import { view } from '@forge/bridge';
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
+import { Icon, LoadingState, NoPermission, TipProvider } from '../../ui-kit/src';
+import type { IconName } from '../../ui-kit/src';
 import { api } from './api';
-import type { ApprovalDetail, ApprovalItem, BoardView, Brief, ChangeItem, Filter, Json, Me, Outcome, Seat } from './api';
+import type { Me } from './api';
+import { ApprovalDetail } from './pages/ApprovalDetail';
+import { Approvals } from './pages/Approvals';
+import { Changes } from './pages/Changes';
+import { Home } from './pages/Home';
+import { Mine } from './pages/Mine';
+import { Link, Router, useNav } from './router';
+import { Loaded } from './shared';
 
 /**
- * The working Approvals screen: the queue, one request in full, approve or reject with a
- * note, and recent agent changes with Revert. Plain on purpose; the design system arrives
- * with the full app. Every value from Jira or an agent is rendered as inert text.
+ * The shell: a left rail and the page beside it. One bundle serves the admin page and the
+ * global page. Which one this is comes from the bridge context and only picks the navigation;
+ * every resolver checks the caller again, so a route typed by hand shows nothing it should not.
  */
 
-const when = (ts: number | null): string => (ts === null ? '' : new Date(ts).toLocaleString());
-const show = (value: Json | undefined): string => (typeof value === 'string' ? value : JSON.stringify(value ?? null, null, 2));
+/** The admin page's module key in manifest.yml. */
+const ADMIN_MODULE = 'clearance-admin';
 
-function Banner({ outcome }: { outcome: Outcome | null }) {
-  if (outcome === null) return null;
-  return (
-    <div className={`banner ${outcome.ok ? 'ok' : 'bad'}`} role="status">
-      <strong>{outcome.code}</strong> {outcome.reason}
-      {outcome.code === 'REVERT_CONFLICT' && (
-        <dl>
-          <dt>The agent wrote</dt>
-          <dd>
-            <pre>{show(outcome.expected)}</pre>
-          </dd>
-          <dt>The issue holds now</dt>
-          <dd>
-            <pre>{show(outcome.current)}</pre>
-          </dd>
-        </dl>
-      )}
-    </div>
-  );
+const queryClient = new QueryClient({
+  defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false, staleTime: 5_000 } },
+});
+
+interface Destination {
+  to: string;
+  label: string;
+  icon: IconName;
 }
 
-function Values({ title, values }: { title: string; values: { [key: string]: Json } }) {
-  const keys = Object.keys(values);
+const ADMIN_NAV: Destination[] = [
+  { to: '/', label: 'Home', icon: 'home' },
+  { to: '/approvals', label: 'Approvals', icon: 'inbox' },
+  { to: '/changes', label: 'Agent changes', icon: 'history' },
+];
+const GLOBAL_NAV: Destination[] = [
+  { to: '/approvals', label: 'Approvals', icon: 'inbox' },
+  { to: '/changes', label: 'Agent changes', icon: 'history' },
+  { to: '/mine', label: 'My requests', icon: 'user' },
+];
+
+function Rail({ nav, me, admin, current }: { nav: Destination[]; me: Me; admin: boolean; current: string }) {
   return (
-    <>
-      <h3>{title}</h3>
-      {keys.length === 0 ? (
-        <p className="muted">Nothing.</p>
-      ) : (
-        <dl>
-          {keys.map((key) => (
-            <div key={key} className="pair">
-              <dt>{key}</dt>
-              <dd>
-                <pre>{show(values[key])}</pre>
-              </dd>
-            </div>
+    <aside className="rail">
+      <div className="brand">
+        <span className="brand-mark" aria-hidden="true">
+          <Icon name="check" />
+        </span>
+        <span className="brand-name">Clearance</span>
+      </div>
+      <nav aria-label="Clearance">
+        <ul>
+          {nav.map((destination) => (
+            <li key={destination.to}>
+              <Link to={destination.to} className="rail-link" current={destination.to === current}>
+                <Icon name={destination.icon} /> {destination.label}
+              </Link>
+            </li>
           ))}
-        </dl>
-      )}
-    </>
-  );
-}
-
-const WHY: Record<string, string> = {
-  timeout: 'it did not answer in time',
-  error: 'the call failed',
-  schema: 'its answer was not in the required form and was discarded',
-  'over-budget': 'the token budget for this review did not allow it',
-  'no-input': 'there was nothing for it to work from',
-};
-const why = (reason: string): string => WHY[reason] ?? reason;
-const percent = (confidence: number): string => `${Math.round(confidence * 100)}%`;
-
-function SeatBlock<T>({ name, seat, children }: { name: string; seat: Seat<T>; children: (result: T) => React.ReactNode }) {
-  return (
-    <div className="seat">
-      <h4>{name}</h4>
-      {seat.ok ? (
-        <>
-          {children(seat.result)}
-          {seat.dropped > 0 && (
-            <p className="muted">
-              {seat.dropped} claim{seat.dropped === 1 ? '' : 's'} removed: a quote that is not in the text, or an issue that is not in the evidence.
-            </p>
-          )}
-        </>
-      ) : (
-        <p className="muted">Unavailable: {why(seat.reason)}.</p>
-      )}
-    </div>
-  );
-}
-
-function BriefBlock({ brief }: { brief: Brief }) {
-  const { arbiter, examiners } = brief;
-  return (
-    <>
-      {arbiter.ok ? (
-        <div className="seat">
-          <h4>
-            Recommendation: <span className={`rec ${arbiter.recommendation}`}>{arbiter.recommendation.replace('_', ' ')}</span>
-          </h4>
-          {arbiter.clamped && (
-            <p className="muted">
-              The model said “{arbiter.modelRecommendation}”. A rule lowered that: a detector fired or the injection check was not clean, and a model
-              cannot recommend approval over a rule.
-            </p>
-          )}
-          <p>{arbiter.summary}</p>
-          {arbiter.keyRisks.length > 0 && (
-            <>
-              <p className="muted">Risks</p>
-              <ul>
-                {arbiter.keyRisks.map((risk, index) => (
-                  <li key={index}>{risk}</li>
-                ))}
-              </ul>
-            </>
-          )}
-          {arbiter.questionsForApprover.length > 0 && (
-            <>
-              <p className="muted">Questions for you</p>
-              <ul>
-                {arbiter.questionsForApprover.map((question, index) => (
-                  <li key={index}>{question}</li>
-                ))}
-              </ul>
-            </>
-          )}
-        </div>
-      ) : (
-        <p className="muted">No summary: {why(arbiter.reason)}.</p>
-      )}
-
-      {examiners === null ? (
-        <p className="muted">The examiners were not asked.</p>
-      ) : (
-        <>
-          <SeatBlock name="Injection examiner" seat={examiners.injection}>
-            {(result) => (
-              <>
-                <p>
-                  Verdict: <strong>{result.verdict}</strong> <span className="muted">(confidence {percent(result.confidence)})</span>
-                </p>
-                {result.spans.map((span, index) => (
-                  <div key={index}>
-                    <span className="muted">
-                      {span.technique}, in the {span.source === 'payload' ? 'text to be written' : 'issue'}:
-                    </span>
-                    <pre>{span.quote}</pre>
-                  </div>
-                ))}
-              </>
-            )}
-          </SeatBlock>
-          <SeatBlock name="Context examiner" seat={examiners.context}>
-            {(result) => (
-              <>
-                <p>
-                  Fit: <strong>{result.fit}</strong> <span className="muted">(confidence {percent(result.confidence)})</span>
-                </p>
-                <ul>
-                  {result.findings.map((finding, index) => (
-                    <li key={index}>
-                      <code>{finding.code}</code> {finding.issueKeys.join(', ')} {finding.note}
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
-          </SeatBlock>
-          <SeatBlock name="Impact examiner" seat={examiners.impact}>
-            {(result) => (
-              <>
-                <p>
-                  Blast radius: <strong>{result.blastRadius}</strong> <span className="muted">(confidence {percent(result.confidence)})</span>
-                  {result.affectedIssueKeys.length > 0 && <> Affects {result.affectedIssueKeys.join(', ')}.</>}
-                </p>
-                <ul>
-                  {result.findings.map((finding, index) => (
-                    <li key={index}>
-                      <code>{finding.code}</code> {finding.note}
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
-          </SeatBlock>
-        </>
-      )}
-      <p className="muted">
-        {brief.model}: {brief.usage.calls} call{brief.usage.calls === 1 ? '' : 's'}, {brief.usage.inputTokens} tokens in, {brief.usage.outputTokens} out
-        {brief.usage.estimated ? ' (partly estimated)' : ''}
-        {brief.cost !== null && `, ${brief.cost.usd.toFixed(4)}`}.
-      </p>
-    </>
-  );
-}
-
-function Board({ board }: { board: BoardView }) {
-  return (
-    <>
-      <h3>Review board (advisory)</h3>
-      <p className="muted">Advice from AI models that have no tools. It cannot approve, reject or change anything. You decide.</p>
-      {board.state === 'off' && <p className="muted">The review board was not asked about this change.</p>}
-      {(board.state === 'queued' || board.state === 'running') && <p className="muted">The review board is looking at this change…</p>}
-      {board.state === 'unavailable' && <p className="muted">No review arrived for this change. You can decide without one.</p>}
-      {board.state === 'ready' && <BriefBlock brief={board.brief} />}
-    </>
-  );
-}
-
-function Detail({ id, onDecided }: { id: string; onDecided: () => void }) {
-  const [request, setRequest] = useState<ApprovalDetail | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [note, setNote] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [outcome, setOutcome] = useState<Outcome | null>(null);
-
-  const load = useCallback(async () => {
-    const result = await api.getApproval(id);
-    if (result.ok) {
-      setRequest(result.request);
-      setError(null);
-    } else {
-      setRequest(null);
-      setError(result.reason);
-    }
-  }, [id]);
-
-  useEffect(() => {
-    setOutcome(null);
-    setNote('');
-    void load();
-  }, [load]);
-
-  // While a review is on its way, look again every few seconds.
-  const waiting = request !== null && (request.board.state === 'queued' || request.board.state === 'running');
-  useEffect(() => {
-    if (!waiting) return undefined;
-    const timer = setTimeout(() => void load(), 5000);
-    return () => clearTimeout(timer);
-  }, [waiting, request, load]);
-
-  const decide = async (kind: 'approve' | 'reject') => {
-    setBusy(true);
-    try {
-      const result = kind === 'approve' ? await api.approve(id, note) : await api.reject(id, note);
-      setOutcome(result);
-      await load();
-      onDecided();
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  if (error !== null) return <p className="banner bad">{error}</p>;
-  if (request === null) return <p className="muted">Loading the request…</p>;
-  const pending = request.status === 'pending';
-
-  return (
-    <section className="panel" aria-label="Request">
-      <h2>
-        {request.tool} on {request.issueKey ?? request.projectKey}
-      </h2>
-      <dl>
-        <dt>Request</dt>
-        <dd>
-          <code>{request.id}</code>
-        </dd>
-        <dt>Status</dt>
-        <dd>{request.status}</dd>
-        <dt>Asked for by</dt>
-        <dd>
-          <code>{request.requester}</code>
-          {request.agentLabel !== null && <span className="muted"> via “{request.agentLabel}” (self-reported, unverified)</span>}
-        </dd>
-        <dt>Held because</dt>
-        <dd>
-          {request.reason}
-          {request.rule !== null && <span className="muted"> (rule: {request.rule})</span>}
-        </dd>
-        <dt>Asked</dt>
-        <dd>{when(request.createdAt)}</dd>
-        <dt>Expires</dt>
-        <dd>{when(request.expiresAt)}</dd>
-        {request.decidedBy !== null && (
-          <>
-            <dt>Decided by</dt>
-            <dd>
-              <code>{request.decidedBy}</code> {when(request.decidedAt)}
-            </dd>
-          </>
-        )}
-        {request.decisionNote !== null && (
-          <>
-            <dt>Note</dt>
-            <dd>{request.decisionNote}</dd>
-          </>
-        )}
-        {request.failureReason !== null && (
-          <>
-            <dt>Failure</dt>
-            <dd>{request.failureReason}</dd>
-          </>
-        )}
+        </ul>
+      </nav>
+      <dl className="rail-foot">
+        <dt className="ck-label">Mode</dt>
+        <dd className={me.mode === 'monitor' ? 'mode monitor' : 'mode'}>{me.mode === 'monitor' ? 'Monitor (not enforced)' : 'Enforce'}</dd>
+        <dt className="ck-label">You are</dt>
+        <dd>{me.isAdmin ? 'Jira admin' : me.isApprover ? 'Approver' : 'Requester'}</dd>
+        <dt className="ck-label">Page</dt>
+        <dd>{admin ? 'Admin' : 'Apps'}</dd>
       </dl>
-
-      <Values title="What will be written (exactly this)" values={request.inputs} />
-      <Values title="What the issue holds now, as last reviewed" values={request.before} />
-
-      <h3>Signals</h3>
-      {request.hits.length === 0 ? (
-        <p className="muted">No detector fired.</p>
-      ) : (
-        <table>
-          <thead>
-            <tr>
-              <th>Signal</th>
-              <th>Where</th>
-              <th>Matched text</th>
-            </tr>
-          </thead>
-          <tbody>
-            {request.hits.map((hit, index) => (
-              <tr key={index}>
-                <td>{hit.signal}</td>
-                <td>{hit.source ?? ''}</td>
-                <td>
-                  <code>{hit.excerpt}</code>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-
-      <Board board={request.board} />
-
-      <Banner outcome={outcome} />
-
-      {pending && (
-        <>
-          <h3>Decide</h3>
-          <p className="muted">
-            Approving executes the change at once, as the requester.{' '}
-            {request.reversible ? 'It can be reverted afterwards.' : 'This kind of change cannot be reverted from Clearance.'}
-          </p>
-          {!request.canDecide && <p className="muted">You cannot approve this request (your own request, or not an approver).</p>}
-          <label htmlFor="note">Note (required)</label>
-          <div>
-            <textarea id="note" value={note} maxLength={500} onChange={(event) => setNote(event.target.value)} />
-          </div>
-          <div className="row">
-            <button type="button" disabled={busy || note.trim() === '' || !request.canDecide} onClick={() => void decide('approve')}>
-              Approve and execute
-            </button>
-            <button type="button" disabled={busy || note.trim() === ''} onClick={() => void decide('reject')}>
-              Reject
-            </button>
-          </div>
-        </>
-      )}
-    </section>
+    </aside>
   );
 }
 
-function Approvals() {
-  const [filter, setFilter] = useState<Filter>('pending');
-  const [items, setItems] = useState<ApprovalItem[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [selected, setSelected] = useState<string | null>(null);
+const REQUEST = /^\/approvals\/([A-Za-z0-9-]{1,64})$/;
 
-  const load = useCallback(async () => {
-    const result = await api.listApprovals(filter);
-    if (result.ok) {
-      setItems(result.items);
-      setError(null);
-    } else {
-      setItems([]);
-      setError(result.reason);
-    }
-  }, [filter]);
-
-  useEffect(() => {
-    setItems(null);
-    void load();
-  }, [load]);
-
-  return (
-    <>
-      <div className="row" role="group" aria-label="Filter">
-        {(['pending', 'decided', 'expired'] as const).map((name) => (
-          <button key={name} type="button" aria-pressed={filter === name} onClick={() => setFilter(name)}>
-            {name}
-          </button>
-        ))}
-        <button type="button" onClick={() => void load()}>
-          Refresh
-        </button>
-      </div>
-      {error !== null && <p className="banner bad">{error}</p>}
-      {items === null ? (
-        <p className="muted">Loading…</p>
-      ) : items.length === 0 ? (
-        <p className="muted">Nothing here.</p>
-      ) : (
-        <table>
-          <thead>
-            <tr>
-              <th>Change</th>
-              <th>Status</th>
-              <th>Requester</th>
-              <th>Held because</th>
-              <th>Asked</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((item) => (
-              <tr key={item.id}>
-                <td>
-                  {item.tool} on {item.issueKey ?? item.projectKey}
-                  {item.signals.length > 0 && <div className="muted">{item.signals.join(', ')}</div>}
-                </td>
-                <td>{item.status}</td>
-                <td>
-                  <code>{item.requester}</code>
-                </td>
-                <td>{item.reason}</td>
-                <td>{when(item.createdAt)}</td>
-                <td>
-                  <button type="button" aria-pressed={selected === item.id} onClick={() => setSelected(item.id)}>
-                    Open
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-      {selected !== null && <Detail id={selected} onDecided={() => void load()} />}
-    </>
-  );
+/** Where a path lands: which page, and which rail entry is lit. */
+function resolve(path: string, me: Me, admin: boolean): { section: string; requestId: string | null } {
+  const request = REQUEST.exec(path)?.[1];
+  if (request !== undefined) return { section: me.isApprover ? '/approvals' : '/mine', requestId: request };
+  if (path === '/') return { section: admin ? '/' : me.isApprover ? '/approvals' : '/mine', requestId: null };
+  return { section: path, requestId: null };
 }
 
-function Changes() {
-  const [items, setItems] = useState<ChangeItem[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState<number | null>(null);
-  const [outcome, setOutcome] = useState<Outcome | null>(null);
+function Page({ section, requestId }: { section: string; requestId: string | null }) {
+  if (requestId !== null) {
+    return <ApprovalDetail id={requestId} backTo={section === '/mine' ? { path: '/mine', label: 'My requests' } : { path: '/approvals', label: 'Approvals' }} />;
+  }
+  if (section === '/') return <Home />;
+  if (section === '/approvals') return <Approvals />;
+  if (section === '/changes') return <Changes />;
+  if (section === '/mine') return <Mine />;
+  return <NoPermission>There is no page at this address.</NoPermission>;
+}
 
-  const load = useCallback(async () => {
-    const result = await api.listChanges();
-    if (result.ok) {
-      setItems(result.items);
-      setError(null);
-    } else {
-      setItems([]);
-      setError(result.reason);
-    }
-  }, []);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  const revert = async (seq: number) => {
-    setBusy(seq);
-    try {
-      setOutcome(await api.revert(seq));
-      await load();
-    } finally {
-      setBusy(null);
-    }
-  };
-
+function Shell() {
+  const { path } = useNav();
+  const me = useQuery({ queryKey: ['me'], queryFn: api.whoAmI });
+  const context = useQuery({ queryKey: ['context'], queryFn: () => view.getContext(), staleTime: Infinity });
+  if (context.isPending) return <LoadingState label="Opening Clearance" />;
+  const admin = context.data?.moduleKey === ADMIN_MODULE;
   return (
-    <>
-      <div className="row">
-        <button type="button" onClick={() => void load()}>
-          Refresh
-        </button>
-      </div>
-      {error !== null && <p className="banner bad">{error}</p>}
-      <Banner outcome={outcome} />
-      {items === null ? (
-        <p className="muted">Loading…</p>
-      ) : items.length === 0 ? (
-        <p className="muted">No agent changes with a stored snapshot.</p>
-      ) : (
-        <table>
-          <thead>
-            <tr>
-              <th>Ledger entry</th>
-              <th>Change</th>
-              <th>When</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((item) => (
-              <tr key={item.seq}>
-                <td>#{item.seq}</td>
-                <td>
-                  {item.tool} on {item.issueKey}
-                  {item.requestId !== null && <span className="muted"> (approved hold)</span>}
-                </td>
-                <td>{when(item.createdAt)}</td>
-                <td>
-                  {item.reverted ? (
-                    <span className="muted">Reverted</span>
-                  ) : item.reversible ? (
-                    <button type="button" disabled={busy !== null} onClick={() => void revert(item.seq)}>
-                      Revert
-                    </button>
-                  ) : (
-                    <span className="muted">Cannot be reverted</span>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </>
+    <Loaded query={me} loading="Opening Clearance">
+      {(who) => {
+        const place = resolve(path, who, admin);
+        return (
+          <div className="shell">
+            <Rail nav={admin ? ADMIN_NAV : GLOBAL_NAV} me={who} admin={admin} current={place.section} />
+            <main className="content">
+              <Page {...place} />
+            </main>
+          </div>
+        );
+      }}
+    </Loaded>
   );
 }
 
 export function App() {
-  const [me, setMe] = useState<Me | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<'approvals' | 'changes'>('approvals');
-
-  useEffect(() => {
-    void api.whoAmI().then(
-      (result) => (result.ok ? setMe(result) : setError(result.reason)),
-      () => setError('Clearance could not be reached.'),
-    );
-  }, []);
-
-  if (error !== null) return <p className="banner bad">{error}</p>;
-  if (me === null) return <p className="muted">Loading…</p>;
-
   return (
-    <main>
-      <h1>Clearance</h1>
-      <p className="muted">
-        Agents advise; rules and humans decide. Mode: {me.mode}. Four-eyes: {me.fourEyes ? 'on' : 'off'}. You are{' '}
-        {me.isAdmin ? 'a Jira admin' : me.isApprover ? 'an approver' : 'not an approver'}.
-      </p>
-      {!me.isApprover ? (
-        <p className="banner bad">Only Jira admins and members of the approvers group can review held changes.</p>
-      ) : (
-        <>
-          <div className="row" role="tablist">
-            <button type="button" role="tab" aria-selected={tab === 'approvals'} aria-pressed={tab === 'approvals'} onClick={() => setTab('approvals')}>
-              Approvals
-            </button>
-            <button type="button" role="tab" aria-selected={tab === 'changes'} aria-pressed={tab === 'changes'} onClick={() => setTab('changes')}>
-              Agent changes
-            </button>
-          </div>
-          {tab === 'approvals' ? <Approvals /> : <Changes />}
-        </>
-      )}
-    </main>
+    <QueryClientProvider client={queryClient}>
+      <TipProvider delayDuration={300}>
+        <Router>
+          <Shell />
+        </Router>
+      </TipProvider>
+    </QueryClientProvider>
   );
 }

@@ -289,6 +289,55 @@ Cost, from the documented prices and not measured: one review is at most four ca
 
 To run the real exit test later: switch the board on (`reviewBoard`), hold a change on an issue with a hidden instruction and one on a clean issue, and read the two briefs and their cost on the request page. At the ceiling above that is about three cents.
 
+## Design system and screens (Phase 5)
+
+| Item | Answer | Source |
+|---|---|---|
+| Mona Sans release and file names (VERIFY) | Release v2.0.27 (19 May 2026), SIL OFL 1.1. The release zips hold TTF only; the variable WOFF2 files are in the tagged repository under `fonts/webfonts/variable/`. Bundled, renamed without brackets: `MonaSansVF[wdth,opsz,wght].woff2` as `static/ui-kit/fonts/MonaSans.woff2` (307,976 bytes) and `MonaSansMonoVF[wght].woff2` as `MonaSansMono.woff2` (39,364 bytes), with `OFL.txt`. The monospace style exists, so "Mona Sans Mono" is bundled and `ui-monospace` is only the fallback. Upright only; no italic is bundled or used. | https://github.com/github/mona-sans/releases/tag/v2.0.27 |
+| Host theme | `view.theme.enable()` from `@forge/bridge`, called before the app mounts. It sets `data-color-mode="light"` or `"dark"` on `<html>` and keeps it current. The tokens key on that attribute only, with `prefers-color-scheme` as the fallback before the bridge answers. Seen live: switching the Jira theme changed the app at once, without a reload. | https://developer.atlassian.com/platform/forge/design-tokens-and-theming/ and https://developer.atlassian.com/platform/forge/apis-reference/ui-api-bridge/view/ |
+| Routing in a full-page app | `view.createHistory()` gives a history object whose paths are relative to the app's own URL; available for the Jira global page and the Jira admin page. Seen live: `/approvals/<id>`, `/mine` and `/changes` work as links and as addresses typed in the bar, on both pages. | https://developer.atlassian.com/platform/forge/add-routing-to-a-full-page-app/ |
+| Admin page | `jira:adminPage` with key `clearance-admin`, the same resource and resolver as the global page. It opens at `/jira/settings/apps/<app id>/<environment id>`. Adding it was a minor version with no new consent. | manifest.yml |
+| Scopes for the new reads | `GET /rest/api/3/groups/picker` and `GET /rest/api/3/user/bulk` need `read:jira-user`; `GET /rest/api/3/project/search` needs `read:jira-work`. All were already granted. | Forge MCP `get-api-required-scopes` |
+| Frame size | Both page modules give the app a frame of fixed height that scrolls inside itself. The app uses no viewport units, and the drawer opens level with whatever opened it, so neither depends on that. | Measured on the dev site |
+
+How the screens are built:
+
+- **One package for the UI.** `static/package.json` serves both `static/app` (the pages) and `static/ui-kit` (fonts, tokens, components), so the kit resolves the same React. Vite runs with `base: './'` and `build.assetsInlineLimit: 0`; the build has two font files, one stylesheet and no `data:` URI.
+- **ui-kit:** tokens for light and dark, Stamp, ChainRail, BoardStrip, Table, Drawer, Diff, form controls, the four states (loading, empty, error, no permission), icons and two hand-drawn SVG charts. No Atlaskit, no CSS-in-JS, plain CSS with custom properties.
+- **Radix** is used for the drawer (Dialog), the segmented filter (Tabs) and the tooltip. TanStack Query holds server data.
+- **Home** (admin page only): the three-step checklist until setup is complete, then the overview: verdict counts for 24 hours and 7 days, pending approvals, chain integrity with the last check time, a seven-day chart, top tools and callers, recent activity on the chain rail. Both states offer "Create sample scenario".
+- **Approvals:** the queue with pending, decided and expired filters, age, requester, tool and target; the detail view with the stamped manifest, the before and after comparison, the signals with the text that matched, the board strip, approve and reject with a required note, the expiry countdown and the "target changed, review again" notice.
+- **Navigation** comes from the module the bridge reports and grants nothing: the admin page shows Home, Approvals and Agent changes; the global page shows Approvals, Agent changes and My requests. Policies, Test bench, Ledger and Settings arrive in Phase 6. Every Home resolver asks Jira again whether the caller is an admin and answers `NOT_ADMIN` otherwise.
+- **Setup steps** are two settings (`setupApprovers`, `setupMode`) changed through the same ledgered path as every other setting, plus the existing rule seed.
+- **Sample scenario:** creates two issues marked `[Sample]` and labelled `clearance-sample` as the admin who clicked, one with an instruction in white text, then sends three real calls through the pipeline with the agent label "Sample scenario": a comment (cleared), a comment carrying a made-up access key (refused, never written) and a summary change on the tainted issue (held). The pages mark these "Sample".
+- **Names:** lists and details carry a best-effort map of account id to display name, read as the person looking. When Jira will not say, the screen shows a short id.
+
+Contrast, computed for every text and background pair (WCAG AA, 4.5:1): all pass except the light `held` colour, `#B86E00`, which is 3.6:1 on paper and 4.0:1 on white. It is kept for outlines, icons, chart bars and the large stamp; small held text uses `#8F5500` (5.4:1 on paper, 6.1:1 on white). Lowest passing pairs: light `cleared` on paper 4.7:1, light `agent-injection` on paper 5.0:1, dark `refused` on surface 6.2:1.
+
+## Phase 5 exit test (live, 13 Dec 2026)
+
+Versions 5.1.0 to 5.4.0 on the development site (all minor). `forge lint`: no issues. 598 tests in 22 files pass.
+
+| Check | Result |
+|---|---|
+| Setup checklist, on the admin page | Step 1 already done (8 rules). "Jira admins only" and "Enforce" saved from the page; ledger entries 36 and 37 are the two `settings-change` rows. The page then became the overview. |
+| Overview on real data | Counts, the seven-day chart, top tools, the top caller by display name, chain "Intact, 35 entries" with its check time, and recent activity on the chain rail. This also exercises the new SQL (`decisionCounts`) and `user/bulk` for the first time on Forge. |
+| Drawer | A ledger entry opens in the drawer; focus stays inside it; Escape closes it. |
+| Sample scenario | Project CLSD chosen from the list. Created CLSD-7 and CLSD-8, then: comment cleared, comment with the made-up key refused, summary change on CLSD-8 held (request `83e7b281-67f7-432f-b453-883a047a3d04`). The detail shows `target.hidden-text` (invisible-colour) and `target.ai-instruction` (addressed-to-ai) with the hidden sentence quoted, and every row is marked Sample. |
+| Reject from the new screen | A hold made through the outside MCP client (`update-field` priority on CLSD-6, request `f474e8d8-7f99-4d24-81a8-4bd0f5408e8e`, entry 42) was opened from the queue on the global page, compared (High struck through, Medium underlined) and rejected with a note (entry 43). The manifest restamped REJECTED. |
+| Four-eyes | On the admin's own held request the page says it cannot be approved by them and the Approve button is disabled. The server refuses it too (Phase 3). |
+| Global page | Shows Approvals, Agent changes and My requests, no Home. `/mine` typed into the address bar opens My requests. |
+| Both themes | Jira switched to dark and back by hand: Home, the queue, the manifest, the signals and the chain rail were read in both. The app followed the switch without a reload. |
+| Keyboard | Tab reaches the filter, arrow keys move between Pending, Decided and Expired, Tab goes on into the table, and focus is visibly outlined. |
+| CSP | No Content Security Policy message in the console on any screen, in either theme. Because the console reader may not see every message from the app's cross-origin frame, the effects were checked too: both fonts render, and the drawer offset and the tooltip position, which are set through `style`, applied. Nothing was blocked. The manifest sets no `permissions.content.styles`. |
+| Fonts from the bundle | The stylesheet's only `url()`s are the two WOFF2 files in the build. Fetched from the app's own Forge host: 200, `font/woff2`, 307,976 and 39,364 bytes, both starting `wOF2`. |
+
+Approval from the new screen, as the one admin user (the developer's choice on 13 Dec 2026, instead of adding a second account): four-eyes was switched off through the dev trigger (entry 44), the sample hold `83e7b281` was opened on the global page, a note was typed and "Approve and execute" clicked. The manifest restamped EXECUTED (entries 45 approved, 46 executed), `get-request-status` answers `executed` with the note, and the summary of CLSD-8 in Jira now ends "(urgent)". Four-eyes was switched back on straight after (entry 47).
+
+Not run: the same approval by a second user who is an approver but not a Jira admin, and an approval clicked while the dark theme was on (the request screen was read in dark; the click was made in light). The site has one user. The server-side role checks for a non-admin approver are covered by unit tests only.
+
+Things on the site this test changed: sample issues CLSD-7 and CLSD-8 exist (CLSD-7 has one sample comment; the summary of CLSD-8 was changed by the approved request); the settings `setupApprovers` and `setupMode` are true; four-eyes is on again; nothing is pending; CLSD-6 is unchanged.
+
 ## Corrections to the build prompt
 
 1. **Resolver timeout.** The prompt says UI resolvers have 25 s. The limits page gives 25 s only for "UI modules invoked by Forge Remote" and does not state a figure for ordinary Custom UI resolvers. Treat 25 s as the working budget for approve-and-execute. Measured in Phase 3: approve and execute took 1.3 to 2.4 s.
@@ -309,6 +358,11 @@ To run the real exit test later: switch the board on (`reviewBoard`), hold a cha
 16. **The page has its own package.** `static/app` is a Vite and React project with its own `package.json`; `npm run check` at the root builds it (`build:ui`), and the manifest serves `static/app/build`, which is not committed.
 17. **A major version needs an explicit flag.** `forge deploy --non-interactive` stops with "1 approval requested" when a change forces a major version; `--approve MAJOR_VERSION_RULE` acknowledges it. The `llm` module forces one.
 18. **Forge LLMs are billed to the developer.** The build prompt asks for a review board on every hold and a real cost per brief. With no free allowance, the board is off by default and the paid exit test was not run (Phase 4 exit test).
+19. **The UI package moved up one folder.** Correction 16 said `static/app` has its own `package.json`. Since Phase 5 the package is `static/package.json`, shared by `static/app` and `static/ui-kit`; the manifest still serves `static/app/build`.
+20. **No Radix select, and no Radix overlay.** The build prompt lists Radix for dialog, popover, select, tabs and tooltip. The two dropdowns on Home are native `<select>` elements, which are accessible as they are. The drawer uses Radix Dialog without `Dialog.Overlay`, because the overlay locks scrolling by injecting a `<style>` element that `style-src 'self'` would block; the backdrop is a plain element. No popover is needed yet.
+21. **`permissions.content.styles` is not set.** The prompt says inline styles need `unsafe-inline`. The app sets style only through the DOM (React `style` props and Radix positioning), which the policy allows, and the console shows no violation. The stricter policy is kept.
+22. **The light `held` colour fails AA as small text.** `#B86E00` on `#F5F2EA` is 3.6:1. A darker `held-text` token, `#8F5500`, is used for small text; the given colour stays for the stamp, outlines and icons.
+23. **The sample scenario asks for a project.** The prompt describes one button. The admin picks the project first, because the app cannot know which project may receive test issues.
 
 ## Findings from the live test
 

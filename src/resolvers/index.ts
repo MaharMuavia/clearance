@@ -4,6 +4,7 @@ import { approveRequest, rejectRequest } from '../pipeline/decide-request';
 import type { Caller, PipelineDeps } from '../pipeline/deps';
 import { liveDeps } from '../pipeline/live';
 import { revertChange } from '../pipeline/revert';
+import { createSample, getHome, listMine, setupOptions, setupStep } from './home';
 import { getApproval, listApprovals, listChanges, whoAmI } from './views';
 
 /**
@@ -44,6 +45,11 @@ define(resolver, 'whoAmI', (deps, _payload, caller) => whoAmI(deps, caller));
 define(resolver, 'listApprovals', listApprovals);
 define(resolver, 'getApproval', getApproval);
 define(resolver, 'listChanges', (deps, _payload, caller) => listChanges(deps, caller));
+define(resolver, 'getHome', (deps, _payload, caller) => getHome(deps, caller));
+define(resolver, 'setupOptions', (deps, _payload, caller) => setupOptions(deps, caller));
+define(resolver, 'setupStep', setupStep);
+define(resolver, 'createSample', createSample, (result) => ({ calls: ((result as { calls?: Array<{ status: string }> }).calls ?? []).map((call) => call.status) }));
+define(resolver, 'listMine', (deps, _payload, caller) => listMine(deps, caller));
 define(resolver, 'approve', approveRequest, (result) => ({ ledger: (result as { ledger?: unknown }).ledger ?? [] }));
 define(resolver, 'reject', rejectRequest, (result) => ({ ledger: (result as { ledger?: unknown }).ledger ?? [] }));
 define(resolver, 'revert', revertChange, (result) => ({ ledger: (result as { ledger?: unknown }).ledger ?? [] }));

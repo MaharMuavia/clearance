@@ -1,3 +1,6 @@
+import { z } from 'zod';
+import { DAY_MS } from '../domain/overview';
+import type { CountRow } from '../domain/overview';
 import { appendEntry } from '../domain/ledger/append';
 import type { LedgerStore } from '../domain/ledger/append';
 import type { ChainHead, Decision, LedgerBody, LedgerEvent, StoredEntry } from '../domain/ledger/chain';
@@ -35,9 +38,21 @@ export interface LedgerRepo extends LedgerStore {
   verify(): Promise<VerifyResult>;
   /** Newest first. */
   query(filter: LedgerFilter, limit: number): Promise<StoredEntry[]>;
+  /** Decisions since `since`, counted per tool, caller, verdict and UTC day. For the overview. */
+  decisionCounts(since: number): Promise<CountRow[]>;
   /** How many cleared or held decisions this actor already has for this tool since `since`. */
   countDecisionsSince(actor: string, tool: string, since: number): Promise<number>;
 }
+
+const whole = z.union([z.number(), z.string().regex(/^\d+(\.0+)?$/)]).transform(Number);
+const countRowSchema = z.object({
+  tool: z.string().nullable(),
+  actor: z.string(),
+  decision: z.string().nullable(),
+  enforced: z.union([z.number(), z.boolean()]).transform((value) => value === true || value === 1),
+  day: whole,
+  n: whole,
+});
 
 const VERIFY_PAGE = 200;
 const MAX_PAGE = 500;
@@ -131,6 +146,20 @@ export function ledgerRepo(db: SqlPort, table = 'ledger'): LedgerRepo {
         params,
       );
       return rows.map(decodeLedgerRow);
+    },
+
+    async decisionCounts(since) {
+      const day = `FLOOR(ts / ${DAY_MS})`;
+      const rows = await db.select(
+        `SELECT tool, actor, decision, enforced, ${day} AS day, COUNT(*) AS n FROM ${table}
+         WHERE event = 'decision' AND ts >= ? GROUP BY tool, actor, decision, enforced, ${day}`,
+        [since],
+      );
+      return rows.map((row) => {
+        const parsed = countRowSchema.safeParse(row);
+        if (!parsed.success) throw new TypeError('a ledger count is unreadable');
+        return parsed.data;
+      });
     },
 
     async countDecisionsSince(actor, tool, since) {

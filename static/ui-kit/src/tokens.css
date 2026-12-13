@@ -1,0 +1,85 @@
+/*
+ * Clearance design tokens. "Customs desk": paper, ink and hairlines.
+ *
+ * Fonts are files in this bundle (Mona Sans 2.0.27, SIL OFL 1.1, licence in ../fonts/OFL.txt).
+ * Nothing is loaded from outside it.
+ *
+ * Contrast, checked for every text/background pair (WCAG AA, 4.5:1): all pass except the
+ * light `held` colour, which is 3.6:1 on paper. It is used for outlines, icons and the large
+ * stamp only; small held text uses `held-text` (5.4:1).
+ */
+
+@font-face {
+  font-family: 'Mona Sans';
+  src: url('../fonts/MonaSans.woff2') format('woff2');
+  font-weight: 200 900;
+  font-stretch: 75% 125%;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Mona Sans Mono';
+  src: url('../fonts/MonaSansMono.woff2') format('woff2');
+  font-weight: 200 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+  --paper: #f5f2ea;
+  --surface: #ffffff;
+  --ink: #15171a;
+  --muted: #5b6068;
+  --hairline: #d9d4c7;
+  --cleared: #0e7c4a;
+  --held: #b86e00;
+  --held-text: #8f5500;
+  --refused: #b3261e;
+  --agent-context: #2449c8;
+  --agent-injection: #0b7285;
+  --agent-impact: #9c4a00;
+
+  --font: 'Mona Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'Mona Sans Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  --radius: 4px;
+  --rail: 220px;
+  --content: 1200px;
+  --u: 8px;
+}
+
+html[data-color-mode='dark'] {
+  color-scheme: dark;
+  --paper: #101214;
+  --surface: #181b1f;
+  --ink: #ece9e1;
+  --muted: #9aa0a8;
+  --hairline: #2b3036;
+  --cleared: #3ddc97;
+  --held: #ffb547;
+  --held-text: #ffb547;
+  --refused: #ff6b5e;
+  --agent-context: #7c9bff;
+  --agent-injection: #4fd1e0;
+  --agent-impact: #f0a060;
+}
+
+/* Until the host has said which theme is on, follow the browser. */
+@media (prefers-color-scheme: dark) {
+  html:not([data-color-mode]) {
+    color-scheme: dark;
+    --paper: #101214;
+    --surface: #181b1f;
+    --ink: #ece9e1;
+    --muted: #9aa0a8;
+    --hairline: #2b3036;
+    --cleared: #3ddc97;
+    --held: #ffb547;
+    --held-text: #ffb547;
+    --refused: #ff6b5e;
+    --agent-context: #7c9bff;
+    --agent-injection: #4fd1e0;
+    --agent-impact: #f0a060;
+  }
+}

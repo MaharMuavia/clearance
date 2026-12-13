@@ -1,3 +1,4 @@
+import type { ChainCheck } from '../../src/db/chain-check-repo';
 import type { StoredBrief } from '../../src/db/brief-repo';
 import type { StoredRule } from '../../src/db/policy-repo';
 import type { Snapshot } from '../../src/db/snapshot-repo';
@@ -26,6 +27,10 @@ export interface World {
   requests: Map<string, HoldRequest>;
   snapshots: Snapshot[];
   briefs: Map<string, StoredBrief>;
+  /** The most recent chain verification, if any. */
+  lastCheck: ChainCheck | null;
+  /** How many times the default rules were asked for. */
+  seeded: number;
   /** Request ids pushed to the review board's queue, in order. */
   queued: string[];
   /** Make the queue refuse events, as it would if the platform were unavailable. */
@@ -68,6 +73,8 @@ export function world(): World {
     snapshots,
     briefs,
     queued,
+    lastCheck: null,
+    seeded: 0,
     failQueue: false,
     failBriefSave: false,
     settings: { ...DEFAULT_SETTINGS },
@@ -101,7 +108,17 @@ export function world(): World {
       jira,
       now: () => clock.now,
       newId: () => `id-${String((nextId += 1)).padStart(4, '0')}`,
-      settings: { load: async () => ({ ...state.settings }) },
+      settings: {
+        load: async () => ({ ...state.settings }),
+        save: async (settings) => {
+          state.settings = { ...settings };
+        },
+      },
+      checks: { latest: async () => structuredClone(state.lastCheck) },
+      seedDefaults: async () => {
+        state.seeded += 1;
+        return 0;
+      },
       briefs: {
         queue: async (requestId, now) => {
           const createdAt = briefs.get(requestId)?.createdAt ?? now;
@@ -150,6 +167,22 @@ export function world(): World {
           }, body);
         },
         get: async (seq) => structuredClone(entries.find((entry) => entry.seq === seq) ?? null),
+        query: async (filter, limit) =>
+          entries
+            .filter(
+              (entry) =>
+                (filter.event === undefined || entry.event === filter.event) &&
+                (filter.actor === undefined || entry.actor === filter.actor) &&
+                (filter.since === undefined || entry.ts >= filter.since) &&
+                (filter.beforeSeq === undefined || entry.seq < filter.beforeSeq),
+            )
+            .sort((a, b) => b.seq - a.seq)
+            .slice(0, limit)
+            .map((entry) => structuredClone(entry)),
+        decisionCounts: async (since) =>
+          entries
+            .filter((entry) => entry.event === 'decision' && entry.ts >= since)
+            .map((entry) => ({ tool: entry.tool, actor: entry.actor, decision: entry.decision, enforced: entry.enforced, day: Math.floor(entry.ts / 86_400_000), n: 1 })),
         countDecisionsSince: async (actor, tool, since) =>
           entries.filter(
             (entry) =>

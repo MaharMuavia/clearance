@@ -3,6 +3,8 @@ import type { StoredBrief } from '../db/brief-repo';
 import type { Brief } from '../domain/board/brief';
 import type { Json } from '../domain/ledger/canonical';
 import { mayDecide } from '../domain/requests/authorize';
+import { displayDiff } from '../domain/requests/display-diff';
+import type { FieldDiff } from '../domain/requests/display-diff';
 import { isOverdue } from '../domain/requests/lifecycle';
 import type { HoldRequest, RequestStatus } from '../domain/requests/model';
 import { REVERSIBLE, WRITE_TOOLS } from '../domain/tools/catalog';
@@ -17,10 +19,10 @@ import { loadRole } from '../pipeline/roles';
  * returned only for a single request, and only to an approver or the requester.
  */
 
-type Refusal = { ok: false; code: 'NOT_APPROVER' | 'NOT_FOUND' | 'INVALID_INPUT' | 'ERROR'; reason: string };
-const refuse = (code: Refusal['code'], reason: string): Refusal => ({ ok: false, code, reason });
+export type Refusal = { ok: false; code: 'NOT_APPROVER' | 'NOT_ADMIN' | 'NOT_FOUND' | 'INVALID_INPUT' | 'ERROR'; reason: string };
+export const refuse = (code: Refusal['code'], reason: string): Refusal => ({ ok: false, code, reason });
 const NOT_APPROVER = refuse('NOT_APPROVER', 'Only Jira admins and members of the approvers group can see this.');
-const UNIDENTIFIED = refuse('NOT_APPROVER', 'You could not be identified.');
+export const UNIDENTIFIED = refuse('NOT_APPROVER', 'You could not be identified.');
 
 const effectiveStatus = (request: HoldRequest, now: number): RequestStatus => (isOverdue(request, now) ? 'expired' : request.status);
 const reversible = (tool: string): boolean => WRITE_TOOLS.some((candidate) => candidate === tool && REVERSIBLE[candidate]);
@@ -62,7 +64,18 @@ export interface ApprovalItem {
   decidedBy: string | null;
 }
 
-function item(request: HoldRequest, now: number): ApprovalItem {
+/**
+ * Display names for the account ids on a screen, read as the person looking. Best effort:
+ * when Jira will not say, the screen shows the ids.
+ */
+export async function namesFor(deps: Pick<PipelineDeps, 'jira'>, accountIds: ReadonlyArray<string | null>): Promise<Record<string, string>> {
+  const ids = [...new Set(accountIds.filter((id): id is string => id !== null && id !== 'system'))];
+  if (ids.length === 0) return {};
+  const names = await deps.jira.userNames({ kind: 'session' }, ids).catch(() => null);
+  return names !== null && names.ok ? names.data : {};
+}
+
+export function item(request: HoldRequest, now: number): ApprovalItem {
   return {
     id: request.id,
     status: effectiveStatus(request, now),
@@ -88,7 +101,7 @@ const FILTERS = {
 const listSchema = z.object({ filter: z.enum(['pending', 'decided', 'expired']) });
 const LIST_LIMIT = 50;
 
-export type ApprovalList = { ok: true; items: ApprovalItem[] } | Refusal;
+export type ApprovalList = { ok: true; items: ApprovalItem[]; people: Record<string, string> } | Refusal;
 
 export async function listApprovals(deps: PipelineDeps, payload: unknown, caller: Caller | null): Promise<ApprovalList> {
   if (caller === null) return UNIDENTIFIED;
@@ -103,7 +116,7 @@ export async function listApprovals(deps: PipelineDeps, payload: unknown, caller
   const items = (await deps.requests.listByStatus(FILTERS[filter], LIST_LIMIT)).map((request) => item(request, now));
   // A pending request past its time is expired, whether or not the hourly job has marked it.
   const wanted = filter === 'pending' ? items.filter((i) => i.status === 'pending') : filter === 'expired' ? items.filter((i) => i.status === 'expired') : items;
-  return { ok: true, items: wanted };
+  return { ok: true, items: wanted, people: await namesFor(deps, wanted.flatMap((i) => [i.requester, i.decidedBy])) };
 }
 
 export interface ApprovalDetail extends ApprovalItem {
@@ -111,6 +124,8 @@ export interface ApprovalDetail extends ApprovalItem {
   inputs: { [key: string]: Json };
   /** The fields the write touches, as they were when the approver last looked. */
   before: { [key: string]: Json };
+  /** The same change as text an approver can read: what each field holds now and would hold. */
+  diff: FieldDiff[];
   hits: Array<{ signal: string; technique: string; source: string | null; excerpt: string }>;
   rule: string | null;
   decisionNote: string | null;
@@ -140,7 +155,7 @@ export function boardView(stored: StoredBrief | null, now: number): BoardView {
 }
 
 const detailSchema = z.object({ requestId: z.string().trim().min(1).max(64) });
-export type ApprovalView = { ok: true; request: ApprovalDetail } | Refusal;
+export type ApprovalView = { ok: true; request: ApprovalDetail; people: Record<string, string> } | Refusal;
 
 export async function getApproval(deps: PipelineDeps, payload: unknown, caller: Caller | null): Promise<ApprovalView> {
   const missing = refuse('NOT_FOUND', 'There is no request with that id.');
@@ -165,6 +180,7 @@ export async function getApproval(deps: PipelineDeps, payload: unknown, caller: 
       ...item(request, now),
       inputs: request.inputs,
       before: request.before,
+      diff: displayDiff(request.tool, request.inputs, request.before),
       hits: request.hits.map((hit) => ({ signal: hit.signal, technique: hit.technique, source: hit.source ?? null, excerpt: hit.excerpt })),
       rule,
       decisionNote: request.decisionNote,
@@ -173,6 +189,7 @@ export async function getApproval(deps: PipelineDeps, payload: unknown, caller: 
       canDecide: status === 'pending' && allowed.ok,
       board: boardView(await deps.briefs.get(request.id).catch(() => null), now),
     },
+    people: await namesFor(deps, [request.requester, request.decidedBy]),
   };
 }
 

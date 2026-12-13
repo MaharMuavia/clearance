@@ -96,6 +96,12 @@ export interface JiraGateway {
   transitions(actor: Actor, issueKey: string): Promise<JiraResult<TransitionOption[]>>;
   /** Links, parent, sprint, recent changes and watcher count of an issue. */
   issueContext(actor: Actor, issueKey: string): Promise<JiraResult<IssueContext>>;
+  /** Names of up to 50 groups on the site, for choosing the approvers group. */
+  findGroups(actor: Actor): Promise<JiraResult<string[]>>;
+  /** Up to 50 projects the actor can see. */
+  listProjects(actor: Actor): Promise<JiraResult<Array<{ key: string; name: string }>>>;
+  /** Display names for account ids, as the actor is allowed to see them. Unknown ids are left out. */
+  userNames(actor: Actor, accountIds: readonly string[]): Promise<JiraResult<Record<string, string>>>;
   /** Whether the actor is a Jira admin (the ADMINISTER global permission). */
   isAdmin(actor: Actor): Promise<JiraResult<boolean>>;
   commentExists(actor: Actor, issueKey: string, commentId: string): Promise<JiraResult<boolean>>;

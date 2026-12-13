@@ -1,17 +1,22 @@
 import { invoke } from '@forge/bridge';
+import type { BoardView, DayCounts } from '../../ui-kit/src';
 
 /**
- * The resolver calls this page makes, with the shapes the backend returns
- * (src/resolvers/views.ts, src/pipeline/decide-request.ts, src/pipeline/revert.ts).
- * The backend decides who may do what; nothing here grants anything.
+ * The resolver calls these pages make, with the shapes the backend returns
+ * (src/resolvers/views.ts, src/resolvers/home.ts, src/pipeline/decide-request.ts,
+ * src/pipeline/revert.ts). The backend decides who may do what; nothing here grants anything.
  */
 
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
+
 export interface Refusal {
   ok: false;
   code: string;
   reason: string;
 }
+
+/** Account id to display name. Best effort: an id with no entry is shown as the id. */
+export type People = Record<string, string>;
 
 export interface Me {
   ok: true;
@@ -39,9 +44,16 @@ export interface ApprovalItem {
   decidedBy: string | null;
 }
 
+export interface FieldDiff {
+  field: string;
+  before: string | null;
+  after: string | null;
+}
+
 export interface ApprovalDetail extends ApprovalItem {
   inputs: { [key: string]: Json };
   before: { [key: string]: Json };
+  diff: FieldDiff[];
   hits: Array<{ signal: string; technique: string; source: string | null; excerpt: string }>;
   rule: string | null;
   decisionNote: string | null;
@@ -50,27 +62,6 @@ export interface ApprovalDetail extends ApprovalItem {
   canDecide: boolean;
   board: BoardView;
 }
-
-/** The review board's advice (src/domain/board/brief.ts). Nothing on this page acts on it. */
-export type Seat<T> = { ok: true; result: T; dropped: number } | { ok: false; reason: string };
-
-export interface Brief {
-  status: 'complete' | 'partial' | 'unavailable';
-  model: string;
-  examiners: {
-    context: Seat<{ fit: string; findings: Array<{ code: string; issueKeys: string[]; note: string }>; confidence: number }>;
-    injection: Seat<{ verdict: string; spans: Array<{ source: string; quote: string; technique: string }>; confidence: number }>;
-    impact: Seat<{ blastRadius: string; affectedIssueKeys: string[]; findings: Array<{ code: string; note: string }>; confidence: number }>;
-  } | null;
-  arbiter:
-    | { ok: true; recommendation: string; modelRecommendation: string; clamped: boolean; summary: string; keyRisks: string[]; questionsForApprover: string[] }
-    | { ok: false; reason: string };
-  usage: { inputTokens: number; outputTokens: number; calls: number; estimated: boolean };
-  cost: { inputCredits: number; outputCredits: number; usd: number } | null;
-  ms: number;
-}
-
-export type BoardView = { state: 'off' | 'queued' | 'running' | 'unavailable' } | { state: 'ready'; brief: Brief };
 
 export interface ChangeItem {
   seq: number;
@@ -93,7 +84,65 @@ export interface Outcome {
   ledger?: number[];
 }
 
+export interface Tally {
+  cleared: number;
+  held: number;
+  refused: number;
+  notEnforced: number;
+  total: number;
+}
+
+export interface RecentEntry {
+  seq: number;
+  ts: number;
+  event: string;
+  tool: string | null;
+  decision: string | null;
+  enforced: boolean;
+  actor: string;
+  issue: string | null;
+  project: string | null;
+  refSeq: number | null;
+  hash: string;
+  prevHash: string;
+  sample: boolean;
+}
+
+export interface Home {
+  ok: true;
+  setup: { rules: number; approversChosen: boolean; modeChosen: boolean; complete: boolean; approversGroup: string | null; mode: string };
+  overview: {
+    day: Tally;
+    week: Tally;
+    series: DayCounts[];
+    topTools: Array<{ name: string; n: number }>;
+    topCallers: Array<{ accountId: string; n: number }>;
+  };
+  pending: number;
+  chain: { ok: boolean; at: number; checked: number; breakSeq: number | null } | null;
+  recent: RecentEntry[];
+  people: People;
+}
+
+export interface SetupOptions {
+  ok: true;
+  groups: string[];
+  projects: Array<{ key: string; name: string }>;
+}
+
+export interface SampleResult {
+  ok: true;
+  code: string;
+  issues: string[];
+  calls: Array<{ tool: string; issueKey: string; status: string; requestId: string | null }>;
+}
+
+export type SetupStep = { step: 'rules' } | { step: 'approvers'; group: string | null } | { step: 'mode'; mode: 'enforce' | 'monitor' };
+
 export type Filter = 'pending' | 'decided' | 'expired';
+
+/** The agent label on calls the sample scenario makes (src/resolvers/home.ts). */
+export const SAMPLE_LABEL = 'Sample scenario';
 
 /**
  * The bridge wraps a result in `{ body, metadata }` only when a call asks for metadata.
@@ -105,8 +154,13 @@ async function call<T>(name: string, payload?: { [key: string]: Json }): Promise
 
 export const api = {
   whoAmI: () => call<Me | Refusal>('whoAmI'),
-  listApprovals: (filter: Filter) => call<{ ok: true; items: ApprovalItem[] } | Refusal>('listApprovals', { filter }),
-  getApproval: (requestId: string) => call<{ ok: true; request: ApprovalDetail } | Refusal>('getApproval', { requestId }),
+  getHome: () => call<Home | Refusal>('getHome'),
+  setupOptions: () => call<SetupOptions | Refusal>('setupOptions'),
+  setupStep: (step: SetupStep) => call<{ ok: true; code: string } | Refusal>('setupStep', step),
+  createSample: (projectKey: string) => call<SampleResult | Refusal>('createSample', { projectKey }),
+  listApprovals: (filter: Filter) => call<{ ok: true; items: ApprovalItem[]; people: People } | Refusal>('listApprovals', { filter }),
+  getApproval: (requestId: string) => call<{ ok: true; request: ApprovalDetail; people: People } | Refusal>('getApproval', { requestId }),
+  listMine: () => call<{ ok: true; items: ApprovalItem[] } | Refusal>('listMine'),
   listChanges: () => call<{ ok: true; items: ChangeItem[] } | Refusal>('listChanges'),
   approve: (requestId: string, note: string) => call<Outcome>('approve', { requestId, note }),
   reject: (requestId: string, note: string) => call<Outcome>('reject', { requestId, note }),

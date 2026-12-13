@@ -47,6 +47,10 @@ export const ALL_PERMISSIONS = [
 
 export class FakeJira implements JiraGateway {
   issues = new Map<string, FakeIssue>();
+  /** Display names by account id. */
+  people = new Map<string, string>();
+  /** Every group on the site. */
+  allGroups: string[] = ['jira-software-users'];
   /** What surrounds an issue: links, parent, sprint, history, watchers. */
   context = new Map<string, IssueContext>();
   /** Permissions the user does not hold. */
@@ -120,6 +124,25 @@ export class FakeJira implements JiraGateway {
         return ok(structuredClone(state) as IssueState);
       }),
     );
+  }
+
+  findGroups(actor: Actor) {
+    return this.record('findGroups', actor, [], () => ok([...this.allGroups]));
+  }
+
+  listProjects(actor: Actor) {
+    return this.record('listProjects', actor, [], () => ok([...this.projects.keys()].map((key) => ({ key, name: `${key} project` }))));
+  }
+
+  userNames(actor: Actor, accountIds: readonly string[]) {
+    return this.record('userNames', actor, [accountIds], () => {
+      const names: Record<string, string> = {};
+      for (const id of accountIds) {
+        const name = this.people.get(id);
+        if (name !== undefined) names[id] = name;
+      }
+      return ok(names);
+    });
   }
 
   issueContext(actor: Actor, issueKey: string) {

@@ -145,6 +145,12 @@ const contextFieldsSchema = z.object({
   watches: z.object({ watchCount: z.number() }).nullish(),
 });
 
+const groupPickerSchema = z.object({ groups: z.array(z.object({ name: z.string() })) });
+const projectSearchSchema = z.object({ values: z.array(z.object({ key: z.string(), name: z.string() })) });
+const userBulkSchema = z.object({ values: z.array(z.object({ accountId: z.string(), displayName: z.string().nullish() })) });
+/** Atlassian account ids: letters, digits, colon and hyphen. Anything else is not sent to Jira. */
+const ACCOUNT_ID = /^[A-Za-z0-9:-]{1,128}$/;
+
 /** How Jira Software marks the Sprint custom field, whatever id it has on this site. */
 const SPRINT_FIELD = 'com.pyxis.greenhopper.jira:gh-sprint';
 const CHANGE_LIMIT = 20;
@@ -292,6 +298,32 @@ export const jiraClient: JiraGateway = {
         watcherCount: fields.data.watches?.watchCount ?? 0,
       },
     };
+  },
+
+  async findGroups(actor) {
+    const result = await request(actor, route`/rest/api/3/groups/picker?maxResults=50`, {}, groupPickerSchema);
+    if (!result.ok) return result;
+    return { ok: true, status: result.status, data: result.data.groups.map((group) => group.name) };
+  },
+
+  async listProjects(actor) {
+    const result = await request(actor, route`/rest/api/3/project/search?maxResults=50&orderBy=name`, {}, projectSearchSchema);
+    if (!result.ok) return result;
+    return { ok: true, status: result.status, data: result.data.values.map((project) => ({ key: project.key, name: project.name })) };
+  },
+
+  async userNames(actor, accountIds) {
+    const ids = [...new Set(accountIds)].filter((id) => ACCOUNT_ID.test(id)).slice(0, 50);
+    if (ids.length === 0) return { ok: true, status: 200, data: {} };
+    const params = new URLSearchParams({ maxResults: '50' });
+    for (const id of ids) params.append('accountId', id);
+    const result = await request(actor, route`/rest/api/3/user/bulk?${params}`, {}, userBulkSchema);
+    if (!result.ok) return result;
+    const names: Record<string, string> = {};
+    for (const user of result.data.values) {
+      if (typeof user.displayName === 'string' && user.displayName !== '') names[user.accountId] = user.displayName;
+    }
+    return { ok: true, status: result.status, data: names };
   },
 
   async isAdmin(actor) {

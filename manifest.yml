@@ -226,6 +226,14 @@ modules:
         function: resolver-fn
       title: Clearance
 
+  # The full app, for Jira admins. Same bundle as the global page; the resolvers decide access.
+  jira:adminPage:
+    - key: clearance-admin
+      resource: app
+      resolver:
+        function: resolver-fn
+      title: Clearance
+
   sql:
     - key: clearance-db
       engine: mysql
