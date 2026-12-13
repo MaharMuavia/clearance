@@ -2,8 +2,10 @@ import { extractAdfText, fromPlainText } from '../domain/detectors/adf-text';
 import type { ExtractedText } from '../domain/detectors/adf-text';
 import type { Json } from '../domain/ledger/canonical';
 import { requiredPermissions } from '../domain/tools/catalog';
+import type { CurrentState, RevertPlan } from '../domain/revert/plan';
 import type { ToolCall, UpdateField } from '../domain/tools/catalog';
 import { textToAdf } from './adf';
+import type { AdfDoc } from './adf';
 import type { Actor, FieldChanges, IssueState, JiraGateway, JiraResult } from './gateway';
 
 /**
@@ -318,4 +320,76 @@ export async function execute(jira: JiraGateway, actor: Actor, call: ToolCall, p
       return { ok: true, after: { issueKey: write.data.key, issueId: write.data.id }, result: { issueKey: write.data.key } };
     }
   }
+}
+
+// ---------------------------------------------------------------------------------------
+// Reverts. The same executor, the other direction: read what the revert would touch, then
+// put the stored value back. The pipeline compares the two between these calls.
+
+export type RevertRead =
+  | { ok: true; current: CurrentState }
+  | { ok: false; kind: 'refused' | 'error'; reason: string };
+
+export async function readForRevert(jira: JiraGateway, actor: Actor, issueKey: string, plan: RevertPlan): Promise<RevertRead> {
+  const gone = (status: number | null): boolean => status === 404 || status === 401 || status === 403;
+  if (plan.kind === 'delete-comment') {
+    const exists = await jira.commentExists(actor, issueKey, plan.commentId);
+    if (!exists.ok) {
+      return gone(exists.status)
+        ? { ok: false, kind: 'refused', reason: `Issue ${issueKey} does not exist or you cannot see it.` }
+        : { ok: false, kind: 'error', reason: `Jira could not read ${issueKey} (${exists.error}). Nothing was changed.` };
+    }
+    return { ok: true, current: { kind: 'comment', exists: exists.data } };
+  }
+  const read = await jira.getIssue(actor, issueKey);
+  if (!read.ok) {
+    return gone(read.status)
+      ? { ok: false, kind: 'refused', reason: `Issue ${issueKey} does not exist or you cannot see it.` }
+      : { ok: false, kind: 'error', reason: `Jira could not load ${issueKey} (${read.error}). Nothing was changed.` };
+  }
+  if (plan.kind === 'remove-label') return { ok: true, current: { kind: 'labels', labels: read.data.labels } };
+  return { ok: true, current: { kind: 'field', value: fieldSnapshot(read.data, plan.field)[plan.field] ?? null } };
+}
+
+/** A stored field value, back in the shape Jira's edit endpoint takes. */
+function restoreChanges(field: UpdateField, value: Json): FieldChanges | null {
+  switch (field) {
+    case 'summary':
+      return typeof value === 'string' ? { summary: value } : null;
+    case 'description':
+      if (value === null) return { description: null };
+      return typeof value === 'object' && !Array.isArray(value) ? { description: value as unknown as AdfDoc } : null;
+    case 'priority':
+      return typeof value === 'string' ? { priority: { name: value } } : null;
+    case 'dueDate':
+      return value === null || typeof value === 'string' ? { duedate: value } : null;
+    case 'assignee':
+      if (value === null) return { assignee: null };
+      return typeof value === 'string' ? { assignee: { accountId: value } } : null;
+  }
+}
+
+export type RevertWrite = { ok: true } | { ok: false; status: number | null; error: string; reason: string };
+
+export async function applyRevert(jira: JiraGateway, actor: Actor, issueKey: string, plan: RevertPlan): Promise<RevertWrite> {
+  let write: JiraResult<null>;
+  switch (plan.kind) {
+    case 'set-field': {
+      const changes = restoreChanges(plan.field, plan.restore);
+      if (changes === null) {
+        return { ok: false, status: null, error: 'UNREADABLE_SNAPSHOT', reason: 'The stored previous value cannot be written back.' };
+      }
+      write = await jira.setFields(actor, issueKey, changes);
+      break;
+    }
+    case 'remove-label':
+      write = await jira.removeLabel(actor, issueKey, plan.label);
+      break;
+    case 'delete-comment':
+      write = await jira.deleteComment(actor, issueKey, plan.commentId);
+      break;
+  }
+  if (write.ok) return { ok: true };
+  const failed = writeFailure(issueKey, write);
+  return failed.ok ? { ok: true } : { ok: false, status: failed.status, error: failed.error, reason: failed.reason };
 }

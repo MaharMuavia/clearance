@@ -59,6 +59,13 @@ export interface NewIssue {
   description: AdfDoc | null;
 }
 
+export interface Notification {
+  /** The name of the group to notify. */
+  group: string;
+  subject: string;
+  textBody: string;
+}
+
 /** Field values in the shape Jira's edit endpoint takes. */
 export interface FieldChanges {
   summary?: string;
@@ -77,6 +84,9 @@ export interface JiraGateway {
   /** Names of the issue types that can be created in the project (sub-task types excluded). */
   issueTypes(actor: Actor, projectKey: string): Promise<JiraResult<string[]>>;
   transitions(actor: Actor, issueKey: string): Promise<JiraResult<TransitionOption[]>>;
+  /** Whether the actor is a Jira admin (the ADMINISTER global permission). */
+  isAdmin(actor: Actor): Promise<JiraResult<boolean>>;
+  commentExists(actor: Actor, issueKey: string, commentId: string): Promise<JiraResult<boolean>>;
   /** Names of the groups the actor belongs to. */
   myGroups(actor: Actor): Promise<JiraResult<string[]>>;
   /** The site's own host name, for example team.atlassian.net. */
@@ -87,4 +97,8 @@ export interface JiraGateway {
   setFields(actor: Actor, issueKey: string, changes: FieldChanges): Promise<JiraResult<null>>;
   transition(actor: Actor, issueKey: string, transitionId: string): Promise<JiraResult<null>>;
   createIssue(actor: Actor, issue: NewIssue): Promise<JiraResult<{ id: string; key: string }>>;
+  removeLabel(actor: Actor, issueKey: string, label: string): Promise<JiraResult<null>>;
+  deleteComment(actor: Actor, issueKey: string, commentId: string): Promise<JiraResult<null>>;
+  /** Queues one Jira email about the issue to the members of a group. Jira never mails the caller. */
+  notify(actor: Actor, issueKey: string, message: Notification): Promise<JiraResult<null>>;
 }

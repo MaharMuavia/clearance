@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { Json } from '../domain/ledger/canonical';
+import { limitClause } from './sql';
 import type { SqlPort } from './sql';
 
 /**
@@ -27,6 +28,10 @@ export interface SnapshotRepo {
   getByLedgerSeq(ledgerSeq: number): Promise<Snapshot | null>;
   /** Marks the snapshot as reverted. Resolves to true for exactly one caller. */
   markReverted(id: string, revertedSeq: number): Promise<boolean>;
+  /** Releases a claim made by markReverted with the same seq, after the revert failed to run. */
+  unmarkReverted(id: string, revertedSeq: number): Promise<boolean>;
+  /** Newest first. */
+  listRecent(limit: number): Promise<Snapshot[]>;
   /** Deletes snapshots created before `ts`. Resolves to how many were deleted. */
   purgeBefore(ts: number): Promise<number>;
 }
@@ -71,6 +76,12 @@ const rowSchema = z
 
 const COLUMNS = 'id, ledger_seq, request_id, tool, issue_key, before_json, after_json, created_at, reverted_seq';
 
+function decode(row: unknown): Snapshot {
+  const parsed = rowSchema.safeParse(row);
+  if (!parsed.success) throw new TypeError('a stored snapshot is unreadable');
+  return parsed.data;
+}
+
 export function snapshotRepo(db: SqlPort): SnapshotRepo {
   return {
     async insert(s) {
@@ -89,10 +100,17 @@ export function snapshotRepo(db: SqlPort): SnapshotRepo {
 
     async getByLedgerSeq(ledgerSeq) {
       const rows = await db.select(`SELECT ${COLUMNS} FROM snapshots WHERE ledger_seq = ? LIMIT 1`, [ledgerSeq]);
-      if (rows[0] === undefined) return null;
-      const parsed = rowSchema.safeParse(rows[0]);
-      if (!parsed.success) throw new TypeError('a stored snapshot is unreadable');
-      return parsed.data;
+      return rows[0] === undefined ? null : decode(rows[0]);
+    },
+
+    async listRecent(limit) {
+      const rows = await db.select(`SELECT ${COLUMNS} FROM snapshots ORDER BY ledger_seq DESC ${limitClause(limit, 100)}`);
+      return rows.map(decode);
+    },
+
+    async unmarkReverted(id, revertedSeq) {
+      const changed = await db.run('UPDATE snapshots SET reverted_seq = NULL WHERE id = ? AND reverted_seq = ?', [id, revertedSeq]);
+      return changed === 1;
     },
 
     async markReverted(id, revertedSeq) {

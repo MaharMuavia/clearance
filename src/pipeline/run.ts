@@ -10,7 +10,7 @@ import { issueKeyOf, parseToolCall, payloadHash, payloadText, policyField, proje
 import type { ToolCall, WriteTool } from '../domain/tools/catalog';
 import { execute, prepare } from '../jira/executor';
 import type { JsonObject, Prepared } from '../jira/executor';
-import type { Actor } from '../jira/gateway';
+import type { Actor, Notification } from '../jira/gateway';
 import type { Caller, PipelineDeps } from './deps';
 
 /**
@@ -45,6 +45,10 @@ export interface ToolResult {
   result?: JsonObject;
   /** The ledger entries this call produced. */
   ledger: number[];
+  /** On a new hold: whether the approvers group was sent a notification. Absent when none was due. */
+  notified?: boolean;
+  /** Why it was not sent: a short code such as HTTP_400, never content. Absent when it was sent. */
+  notifyError?: string;
 }
 
 const SESSION: Actor = { kind: 'session' };
@@ -82,12 +86,18 @@ function errorCode(error: unknown): string {
   return 'UNKNOWN_ERROR';
 }
 
-/** Detector hits on the issue's existing text and on the content about to be written. */
-async function detect(deps: PipelineDeps, call: ToolCall, prepared: Prepared): Promise<Hit[] | { error: string }> {
+/** Detector hits on the text already on the target, each tagged with where it sits. */
+export function targetHits(prepared: Prepared): Hit[] {
   const hits: Hit[] = [];
   for (const { source, text } of prepared.targetTexts) {
     for (const hit of scanTarget(text)) hits.push({ ...hit, source });
   }
+  return hits;
+}
+
+/** Detector hits on the issue's existing text and on the content about to be written. */
+async function detect(deps: PipelineDeps, call: ToolCall, prepared: Prepared): Promise<Hit[] | { error: string }> {
+  const hits = targetHits(prepared);
   const payload = payloadText(call);
   let internalHosts: string[] = [];
   if (/https?:\/\//i.test(payload.text)) {
@@ -100,6 +110,22 @@ async function detect(deps: PipelineDeps, call: ToolCall, prepared: Prepared): P
     hits.push({ ...hit, source: 'payload' });
   }
   return hits;
+}
+
+/**
+ * The email to approvers. It names the tool, the issue and the request, and nothing from the
+ * payload or the issue's text: content stays behind Jira's own permissions.
+ */
+function holdNotification(group: string, request: HoldRequest): Notification {
+  return {
+    group,
+    subject: `Clearance: a change to ${request.issueKey ?? request.projectKey} is waiting for approval`,
+    textBody:
+      `An AI agent asked to run ${request.tool} on ${request.issueKey ?? request.projectKey} for a user, and Clearance put it on hold. ` +
+      `Reason: ${request.reason} ` +
+      'Open Clearance from the Apps menu in Jira to review it, then approve or reject. ' +
+      `Request id: ${request.id}.`,
+  };
 }
 
 interface Run {
@@ -132,7 +158,7 @@ function ledgerBody(run: Run, issue: string | null, fields: Partial<LedgerBody>)
 }
 
 /** Facts about a finished write that are safe to keep forever: ids and names, never content. */
-function executionDetail(result: JsonObject): JsonObject {
+export function executionDetail(result: JsonObject): JsonObject {
   const detail: JsonObject = { ok: true };
   for (const key of ['commentId', 'internal', 'field', 'status', 'issueKey'] as const) {
     const value = result[key];
@@ -283,7 +309,24 @@ async function decide(run: Run): Promise<ToolResult> {
         .catch(() => undefined);
       throw error;
     }
-    return { ...base, ...outcome, status: 'held', requestId: request.id, reason: verdict.reason, next: NEXT.held(request.id), ledger: seqs };
+    // Approvers hear about it through Jira's own email. Best effort: a hold never depends on it.
+    let notice: { notified: boolean; notifyError?: string } | null = null;
+    if (settings.notifyApprovers && settings.approversGroup !== null && prepared.issueKey !== null) {
+      const sent = await deps.jira
+        .notify(SESSION, prepared.issueKey, holdNotification(settings.approversGroup, request))
+        .catch(() => ({ ok: false as const, error: 'NOTIFY_THREW' }));
+      notice = sent.ok ? { notified: true } : { notified: false, notifyError: sent.error };
+    }
+    return {
+      ...base,
+      ...outcome,
+      status: 'held',
+      requestId: request.id,
+      reason: verdict.reason,
+      next: NEXT.held(request.id),
+      ledger: seqs,
+      ...(notice ?? {}),
+    };
   }
 
   // 7. Cleared, or monitor mode. The decision is recorded before anything is written.

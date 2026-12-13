@@ -124,15 +124,14 @@ describe('list-my-requests', () => {
 
 describe('settings', () => {
   it('start strict', () => {
-    expect(DEFAULT_SETTINGS).toEqual({ mode: 'enforce', defaultEffect: 'hold', holdExpiryHours: 72 });
+    expect(DEFAULT_SETTINGS).toMatchObject({ mode: 'enforce', defaultEffect: 'hold', holdExpiryHours: 72 });
     expect(parseSettings(undefined)).toEqual(DEFAULT_SETTINGS);
   });
 
   it('fall back field by field when a stored value is unreadable', () => {
     expect(parseSettings({ mode: 'monitor', defaultEffect: 'everything', holdExpiryHours: 0 })).toEqual({
+      ...DEFAULT_SETTINGS,
       mode: 'monitor',
-      defaultEffect: 'hold',
-      holdExpiryHours: 72,
     });
     expect(parseSettings('monitor')).toEqual(DEFAULT_SETTINGS);
   });

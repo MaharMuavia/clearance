@@ -29,6 +29,7 @@ export interface World {
   clock: { now: number };
   /** Make the next ledger appends throw, as they would if the database were unavailable. */
   breakLedger(error?: Error): void;
+  repairLedger(): void;
   addRule(rule: Partial<Rule> & { id: string }): void;
 }
 
@@ -60,6 +61,9 @@ export function world(): World {
     clock,
     breakLedger(error = new Error('SQL_EXECUTION_ERROR')) {
       ledgerError = error;
+    },
+    repairLedger() {
+      ledgerError = null;
     },
     addRule(rule) {
       const [template] = defaultRules(() => rule.id);
@@ -98,6 +102,7 @@ export function world(): World {
             },
           }, body);
         },
+        get: async (seq) => structuredClone(entries.find((entry) => entry.seq === seq) ?? null),
         countDecisionsSince: async (actor, tool, since) =>
           entries.filter(
             (entry) =>
@@ -131,6 +136,25 @@ export function world(): World {
             .sort((a, b) => b.createdAt - a.createdAt || (a.id < b.id ? 1 : -1))
             .slice(0, limit)
             .map((item) => structuredClone(item)),
+        listOverdue: async (now, limit) =>
+          [...requests.values()]
+            .filter((item) => item.status === 'pending' && item.expiresAt <= now)
+            .sort((a, b) => a.expiresAt - b.expiresAt)
+            .slice(0, limit)
+            .map((item) => structuredClone(item)),
+        listByStatus: async (statuses, limit) =>
+          [...requests.values()]
+            .filter((item) => statuses.includes(item.status))
+            .sort((a, b) => b.createdAt - a.createdAt || (a.id < b.id ? 1 : -1))
+            .slice(0, limit)
+            .map((item) => structuredClone(item)),
+        refreshTarget: async (id, before, hits) => {
+          const request = requests.get(id);
+          if (request === undefined || request.status !== 'pending') return false;
+          request.before = structuredClone(before);
+          request.hits = structuredClone(hits);
+          return true;
+        },
         transition: async (id, from: RequestStatus, to: RequestStatus, patch = {}) => {
           const request = requests.get(id);
           if (request === undefined || request.status !== from) return false;
@@ -146,6 +170,30 @@ export function world(): World {
       snapshots: {
         insert: async (snapshot) => {
           snapshots.push(structuredClone(snapshot));
+        },
+        getByLedgerSeq: async (ledgerSeq) => structuredClone(snapshots.find((item) => item.ledgerSeq === ledgerSeq) ?? null),
+        listRecent: async (limit) =>
+          [...snapshots]
+            .sort((a, b) => b.ledgerSeq - a.ledgerSeq)
+            .slice(0, limit)
+            .map((item) => structuredClone(item)),
+        markReverted: async (id, revertedSeq) => {
+          const snapshot = snapshots.find((item) => item.id === id);
+          if (snapshot === undefined || snapshot.revertedSeq !== null) return false;
+          snapshot.revertedSeq = revertedSeq;
+          return true;
+        },
+        unmarkReverted: async (id, revertedSeq) => {
+          const snapshot = snapshots.find((item) => item.id === id);
+          if (snapshot === undefined || snapshot.revertedSeq !== revertedSeq) return false;
+          snapshot.revertedSeq = null;
+          return true;
+        },
+        purgeBefore: async (ts) => {
+          const keep = snapshots.filter((item) => item.createdAt >= ts);
+          const removed = snapshots.length - keep.length;
+          snapshots.splice(0, snapshots.length, ...keep);
+          return removed;
         },
       },
     },

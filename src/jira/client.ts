@@ -12,7 +12,7 @@ import type { Actor, CommentBody, IssueState, JiraGateway, JiraResult, Transitio
 type Route = ReturnType<typeof route>;
 
 interface RequestInit {
-  method?: 'GET' | 'POST' | 'PUT';
+  method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
   body?: unknown;
 }
 
@@ -195,6 +195,20 @@ export const jiraClient: JiraGateway = {
     };
   },
 
+  async isAdmin(actor) {
+    const result = await request(actor, route`/rest/api/3/mypermissions?permissions=ADMINISTER`, {}, permissionsSchema);
+    if (!result.ok) return result;
+    return { ok: true, status: result.status, data: result.data.permissions.ADMINISTER?.havePermission === true };
+  },
+
+  async commentExists(actor, issueKey, commentId) {
+    const result = await request<null>(actor, route`/rest/api/3/issue/${issueKey}/comment/${commentId}`, {}, null);
+    if (result.ok) return { ok: true, status: result.status, data: true };
+    // Jira answers 404 for a comment that is gone and for one the user cannot see.
+    if (result.status === 404) return { ok: true, status: 404, data: false };
+    return result;
+  },
+
   async myGroups(actor) {
     const result = await request(actor, route`/rest/api/3/myself?expand=groups`, {}, myselfSchema);
     if (!result.ok) return result;
@@ -242,6 +256,28 @@ export const jiraClient: JiraGateway = {
       actor,
       route`/rest/api/3/issue/${issueKey}/transitions`,
       { method: 'POST', body: { transition: { id: transitionId } } },
+      null,
+    );
+  },
+
+  removeLabel(actor, issueKey, label) {
+    return request<null>(
+      actor,
+      route`/rest/api/3/issue/${issueKey}`,
+      { method: 'PUT', body: { update: { labels: [{ remove: label }] } } },
+      null,
+    );
+  },
+
+  deleteComment(actor, issueKey, commentId) {
+    return request<null>(actor, route`/rest/api/3/issue/${issueKey}/comment/${commentId}`, { method: 'DELETE' }, null);
+  },
+
+  notify(actor, issueKey, message) {
+    return request<null>(
+      actor,
+      route`/rest/api/3/issue/${issueKey}/notify`,
+      { method: 'POST', body: { subject: message.subject, textBody: message.textBody, to: { groups: [{ name: message.group }] } } },
       null,
     );
   },

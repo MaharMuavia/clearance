@@ -24,6 +24,17 @@ export function resolveCaller(context: unknown): Caller | null {
   return parsed.success ? { accountId: parsed.data.principal.accountId } : null;
 }
 
+const resolverContextSchema = z.object({ accountId: z.string().min(1).max(128) }).passthrough();
+
+/**
+ * The caller of a UI resolver. For a resolver the platform puts the signed-in user at
+ * `context.accountId` (the first argument's `context`, never its `payload`).
+ */
+export function resolverCaller(context: unknown): Caller | null {
+  const parsed = resolverContextSchema.safeParse(context);
+  return parsed.success ? { accountId: parsed.data.accountId } : null;
+}
+
 /**
  * Describes the shape of a value as key names and primitive type names only.
  * Used by the Phase 0 diagnostic so the real context shape can be recorded without

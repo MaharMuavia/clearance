@@ -51,6 +51,9 @@ export class FakeJira implements JiraGateway {
   /** Projects the user can see, with the issue types that can be created in each. */
   projects = new Map<string, string[]>([['PROJ', ['Task', 'Bug', 'Story']]]);
   groups: string[] = ['jira-software-users'];
+  /** Whether the user in the session is a Jira admin. */
+  sessionIsAdmin = false;
+  notifications: Array<{ issueKey: string; group: string; subject: string; textBody: string }> = [];
   host = 'team.atlassian.net';
   /** Method name -> the failure to return instead of doing the work. */
   failures = new Map<string, JiraResult<never>>();
@@ -86,7 +89,7 @@ export class FakeJira implements JiraGateway {
   }
 
   writes(): string[] {
-    const writeMethods = new Set(['addComment', 'addLabel', 'setFields', 'transition', 'createIssue']);
+    const writeMethods = new Set(['addComment', 'addLabel', 'setFields', 'transition', 'createIssue', 'removeLabel', 'deleteComment']);
     return this.calls.filter((call) => writeMethods.has(call.method)).map((call) => call.method);
   }
 
@@ -150,6 +153,44 @@ export class FakeJira implements JiraGateway {
 
   transitions(actor: Actor, issueKey: string) {
     return this.record('transitions', actor, [issueKey], () => this.withIssue(issueKey, (issue) => ok([...issue.transitions])));
+  }
+
+  isAdmin(actor: Actor) {
+    return this.record('isAdmin', actor, [], () => ok(actor.kind === 'session' && this.sessionIsAdmin));
+  }
+
+  commentExists(actor: Actor, issueKey: string, commentId: string) {
+    return this.record('commentExists', actor, [issueKey, commentId], () =>
+      this.withIssue(issueKey, (issue) => ok(issue.comments.some((comment) => comment.id === commentId))),
+    );
+  }
+
+  removeLabel(actor: Actor, issueKey: string, label: string) {
+    return this.record('removeLabel', actor, [issueKey, label], () =>
+      this.withIssue(issueKey, (issue) => {
+        issue.labels = issue.labels.filter((item) => item !== label);
+        return ok(null, 204);
+      }),
+    );
+  }
+
+  deleteComment(actor: Actor, issueKey: string, commentId: string) {
+    return this.record('deleteComment', actor, [issueKey, commentId], () =>
+      this.withIssue(issueKey, (issue) => {
+        if (!issue.comments.some((comment) => comment.id === commentId)) return fail(404);
+        issue.comments = issue.comments.filter((comment) => comment.id !== commentId);
+        return ok(null, 204);
+      }),
+    );
+  }
+
+  notify(actor: Actor, issueKey: string, message: { group: string; subject: string; textBody: string }) {
+    return this.record('notify', actor, [issueKey, message], () =>
+      this.withIssue(issueKey, () => {
+        this.notifications.push({ issueKey, ...message });
+        return ok(null, 204);
+      }),
+    );
   }
 
   myGroups(actor: Actor) {

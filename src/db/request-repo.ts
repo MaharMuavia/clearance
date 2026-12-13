@@ -27,6 +27,15 @@ export interface RequestRepo {
    * the UPDATE only matches while the request is still in `from`.
    */
   transition(id: string, from: RequestStatus, to: RequestStatus, patch?: TransitionPatch): Promise<boolean>;
+  /** Pending requests whose expiry time has passed, oldest first. */
+  listOverdue(now: number, limit: number): Promise<HoldRequest[]>;
+  /** Requests in any of the given statuses, newest first. */
+  listByStatus(statuses: readonly RequestStatus[], limit: number): Promise<HoldRequest[]>;
+  /**
+   * Replaces the stored target snapshot and detector hits of a request that is still pending,
+   * after the target changed under it. Resolves to false when it is no longer pending.
+   */
+  refreshTarget(id: string, before: HoldRequest['before'], hits: HoldRequest['hits']): Promise<boolean>;
 }
 
 const bigint = z.union([z.number(), z.string().regex(/^\d+$/)]).transform(Number);
@@ -167,6 +176,33 @@ export function requestRepo(db: SqlPort): RequestRepo {
         [requester],
       );
       return rows.map(decode);
+    },
+
+    async listOverdue(now, limit) {
+      const rows = await db.select(
+        `SELECT ${COLUMNS} FROM requests WHERE status = 'pending' AND expires_at <= ? ORDER BY expires_at ASC ${limitClause(limit, 200)}`,
+        [now],
+      );
+      return rows.map(decode);
+    },
+
+    async listByStatus(statuses, limit) {
+      if (statuses.length === 0) return [];
+      const rows = await db.select(
+        `SELECT ${COLUMNS} FROM requests WHERE status IN (${statuses.map(() => '?').join(', ')})
+         ORDER BY created_at DESC, id DESC ${limitClause(limit, 100)}`,
+        [...statuses],
+      );
+      return rows.map(decode);
+    },
+
+    async refreshTarget(id, before, hits) {
+      const changed = await db.run(`UPDATE requests SET before_json = ?, hits_json = ? WHERE id = ? AND status = 'pending'`, [
+        JSON.stringify(before),
+        JSON.stringify(hits),
+        id,
+      ]);
+      return changed === 1;
     },
 
     async transition(id, from, to, patch = {}) {

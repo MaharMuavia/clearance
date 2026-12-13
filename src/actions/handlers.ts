@@ -1,13 +1,6 @@
-import { randomUUID } from 'node:crypto';
-import { ledgerRepo } from '../db/ledger-repo';
-import { policyRepo } from '../db/policy-repo';
-import { requestRepo } from '../db/request-repo';
-import { settingsStore } from '../db/settings-store';
-import { snapshotRepo } from '../db/snapshot-repo';
-import { forgeSql } from '../db/sql';
 import type { WriteTool } from '../domain/tools/catalog';
-import { jiraClient } from '../jira/client';
 import type { PipelineDeps } from '../pipeline/deps';
+import { liveDeps } from '../pipeline/live';
 import { runWriteTool } from '../pipeline/run';
 import { getRequestStatus, listMyRequests } from '../pipeline/status';
 import { describeShape, resolveCaller } from './context';
@@ -18,17 +11,6 @@ import { describeShape, resolveCaller } from './context';
  *
  * Logs carry outcomes only: never inputs, issue content, issue keys or account ids.
  */
-
-export const liveDeps: PipelineDeps = {
-  jira: jiraClient,
-  ledger: ledgerRepo(forgeSql),
-  policies: policyRepo(forgeSql),
-  requests: requestRepo(forgeSql),
-  snapshots: snapshotRepo(forgeSql),
-  settings: settingsStore,
-  now: () => Date.now(),
-  newId: () => randomUUID(),
-};
 
 /**
  * Which keys the platform attached to the call, by name and type only. Recorded so the
@@ -54,6 +36,8 @@ export function writeToolHandler(tool: WriteTool, deps: PipelineDeps = liveDeps)
         decision: result.decision,
         enforced: result.enforced,
         held: result.requestId !== null,
+        notified: result.notified ?? null,
+        notifyError: result.notifyError ?? null,
         ledger: result.ledger,
         ms: Date.now() - started,
         via: callShape(payload),

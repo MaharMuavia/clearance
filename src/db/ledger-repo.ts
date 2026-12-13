@@ -30,6 +30,8 @@ export interface LedgerRepo extends LedgerStore {
   /** Entries after `afterSeq`, oldest first. */
   page(afterSeq: number, limit: number): Promise<StoredEntry[]>;
   hashAt(seq: number): Promise<string | null>;
+  /** One entry by its seq. */
+  get(seq: number): Promise<StoredEntry | null>;
   verify(): Promise<VerifyResult>;
   /** Newest first. */
   query(filter: LedgerFilter, limit: number): Promise<StoredEntry[]>;
@@ -83,6 +85,11 @@ export function ledgerRepo(db: SqlPort, table = 'ledger'): LedgerRepo {
         [afterSeq],
       );
       return rows.map(decodeLedgerRow);
+    },
+
+    async get(seq) {
+      const rows = await db.select(`SELECT ${columns} FROM ${table} WHERE seq = ?`, [seq]);
+      return rows[0] === undefined ? null : decodeLedgerRow(rows[0]);
     },
 
     async hashAt(seq) {

@@ -17,12 +17,31 @@ const fields = {
   defaultEffect: z.enum(EFFECTS),
   /** How long a held request waits for a decision. */
   holdExpiryHours: z.number().int().min(1).max(720),
+  /**
+   * The Jira group whose members may approve, reject and revert. Null means Jira admins only;
+   * admins always may.
+   */
+  approversGroup: z.string().trim().min(1).max(255).nullable(),
+  /** When on, nobody approves their own request. */
+  fourEyes: z.boolean(),
+  /** Email the approvers group, through Jira, when a change is put on hold. */
+  notifyApprovers: z.boolean(),
+  /** How long before/after snapshots are kept for reverts. Ledger entries are kept forever. */
+  snapshotRetentionDays: z.number().int().min(1).max(365),
 };
 
 export const settingsSchema = z.object(fields);
 export type Settings = z.infer<typeof settingsSchema>;
 
-export const DEFAULT_SETTINGS: Settings = { mode: 'enforce', defaultEffect: 'hold', holdExpiryHours: 72 };
+export const DEFAULT_SETTINGS: Settings = {
+  mode: 'enforce',
+  defaultEffect: 'hold',
+  holdExpiryHours: 72,
+  approversGroup: null,
+  fourEyes: true,
+  notifyApprovers: true,
+  snapshotRetentionDays: 30,
+};
 
 export function parseSettings(stored: unknown): Settings {
   const source = typeof stored === 'object' && stored !== null ? (stored as Record<string, unknown>) : {};
@@ -30,7 +49,15 @@ export function parseSettings(stored: unknown): Settings {
     const parsed = fields[key].safeParse(source[key]);
     return parsed.success ? (parsed.data as Settings[K]) : DEFAULT_SETTINGS[key];
   };
-  return { mode: pick('mode'), defaultEffect: pick('defaultEffect'), holdExpiryHours: pick('holdExpiryHours') };
+  return {
+    mode: pick('mode'),
+    defaultEffect: pick('defaultEffect'),
+    holdExpiryHours: pick('holdExpiryHours'),
+    approversGroup: pick('approversGroup'),
+    fourEyes: pick('fourEyes'),
+    notifyApprovers: pick('notifyApprovers'),
+    snapshotRetentionDays: pick('snapshotRetentionDays'),
+  };
 }
 
 const patchSchema = settingsSchema.partial().strict();

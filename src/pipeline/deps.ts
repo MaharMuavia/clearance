@@ -8,10 +8,13 @@ import type { JiraGateway } from '../jira/gateway';
 /** Everything the pipeline touches outside its own logic, so tests can replace all of it. */
 export interface PipelineDeps {
   jira: JiraGateway;
-  ledger: Pick<LedgerRepo, 'append' | 'countDecisionsSince'>;
+  ledger: Pick<LedgerRepo, 'append' | 'countDecisionsSince' | 'get'>;
   policies: Pick<PolicyRepo, 'list' | 'touchMatched'>;
-  requests: Pick<RequestRepo, 'insert' | 'get' | 'findPending' | 'listByRequester' | 'transition'>;
-  snapshots: Pick<SnapshotRepo, 'insert'>;
+  requests: Pick<
+    RequestRepo,
+    'insert' | 'get' | 'findPending' | 'listByRequester' | 'transition' | 'refreshTarget' | 'listOverdue' | 'listByStatus'
+  >;
+  snapshots: Pick<SnapshotRepo, 'insert' | 'getByLedgerSeq' | 'listRecent' | 'markReverted' | 'unmarkReverted' | 'purgeBefore'>;
   settings: { load(): Promise<Settings> };
   /** Epoch milliseconds. */
   now(): number;

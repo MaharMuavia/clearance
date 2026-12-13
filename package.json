@@ -8,11 +8,13 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
-    "check": "npm run typecheck && npm run lint && npm run test"
+    "check": "npm run typecheck && npm run lint && npm run test && npm run build:ui",
+    "build:ui": "npm --prefix static/app run build"
   },
   "dependencies": {
     "@forge/api": "^8.6.0",
     "@forge/kvs": "^2.1.4",
+    "@forge/resolver": "^2.0.2",
     "@forge/sql": "^4.0.12",
     "zod": "^4.6.7"
   },

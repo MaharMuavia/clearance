@@ -218,6 +218,14 @@ modules:
           required: false
           description: "How many requests to return, from 1 to 20. Defaults to 10."
 
+  # Where approvers work. A global page, because approvers are usually not Jira admins.
+  jira:globalPage:
+    - key: clearance-page
+      resource: app
+      resolver:
+        function: resolver-fn
+      title: Clearance
+
   sql:
     - key: clearance-db
       engine: mysql
@@ -231,9 +239,10 @@ modules:
         - avi:forge:installed:app
         - avi:forge:upgraded:app
 
+  # Hourly: migrations again, then expire held requests nobody decided and purge old snapshots.
   scheduledTrigger:
     - key: bootstrap-hourly
-      function: bootstrap-fn
+      function: hourly-fn
       interval: hour
     - key: chain-check-daily
       function: daily-check-fn
@@ -284,6 +293,15 @@ modules:
       timeoutSeconds: 300
     - key: dev-trigger-fn
       handler: index.devTrigger
+    - key: hourly-fn
+      handler: index.hourly
+      timeoutSeconds: 120
+    - key: resolver-fn
+      handler: index.resolver
+
+resources:
+  - key: app
+    path: static/app/build
 
 permissions:
   scopes:

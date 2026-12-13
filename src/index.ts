@@ -17,3 +17,7 @@ export const listMyRequests = listMyRequestsHandler;
 export { bootstrapHandler as bootstrap } from './jobs/bootstrap';
 export { dailyCheckHandler as dailyCheck } from './jobs/daily-check';
 export { devTriggerHandler as devTrigger } from './jobs/dev-trigger';
+export { hourlyHandler as hourly } from './jobs/hourly';
+
+// The backend of the Clearance pages.
+export { resolverHandler as resolver } from './resolvers/index';
