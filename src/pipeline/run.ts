@@ -97,7 +97,7 @@ export function targetHits(prepared: Prepared): Hit[] {
 }
 
 /** Detector hits on the issue's existing text and on the content about to be written. */
-async function detect(deps: PipelineDeps, call: ToolCall, prepared: Prepared): Promise<Hit[] | { error: string }> {
+export async function detect(deps: Pick<PipelineDeps, 'jira'>, call: ToolCall, prepared: Prepared): Promise<Hit[] | { error: string }> {
   const hits = targetHits(prepared);
   const payload = payloadText(call);
   let internalHosts: string[] = [];

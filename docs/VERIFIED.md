@@ -338,6 +338,68 @@ Not run: the same approval by a second user who is an approver but not a Jira ad
 
 Things on the site this test changed: sample issues CLSD-7 and CLSD-8 exist (CLSD-7 has one sample comment; the summary of CLSD-8 was changed by the approved request); the settings `setupApprovers` and `setupMode` are true; four-eyes is on again; nothing is pending; CLSD-6 is unchanged.
 
+## Pages, issue panel and Auditor (Phase 6)
+
+| Item | Answer | Source |
+|---|---|---|
+| `jira:issuePanel` properties | `key`, `resource`, `resolver.function`, `title` (required) and `icon` (required; `resource:<resource key>;<path>` or an absolute URL). `viewportSize` is left out so the panel sizes to its content. The panel's resolver context carries `extension.issue.key`. Only the new issue view shows it. | https://developer.atlassian.com/platform/forge/manifest-reference/modules/jira-issue-panel/ |
+| Downloads from Custom UI | The frame's sandbox includes `allow-downloads`, so a file made in the page (a Blob and a temporary link) can be saved. Nothing is fetched. Clipboard writes are allowed by the frame's feature policy. | https://developer.atlassian.com/platform/forge/custom-ui/iframe/ |
+| MCP endpoint | `https://mcp.atlassian.com/forge/<appId>`, where the id is the UUID part of `app.id`. Tools are closed to outside clients until an admin switches each one on under Atlassian Administration, Apps, Sites, the site, Connected apps, the app, Tools. In Rovo Studio: the agent, Tools, Add tools, Connected apps. | https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-mcp/ |
+| `rovo:agent` | `key`, `name` (30 characters at most), `description`, `prompt`, `conversationStarters`, `actions`. "Clearance Auditor" lists only `query-ledger` and `verify-chain`. | https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-agent/ |
+| Opening the app from the panel | `router.open` with a path that starts with `/` opens a new tab without a prompt. The path is built from the two ids in the panel's `localId`. | https://developer.atlassian.com/platform/forge/apis-reference/ui-api-bridge/router/ |
+| Timeout on an action's function | Not allowed. `forge lint` rejects `timeoutSeconds` on a function used by an action ("Only consumer and scheduledTrigger functions support custom timeouts"). `verify-chain` therefore runs inside the ordinary invocation limit. | `forge lint` output, 13 Dec 2026; https://developer.atlassian.com/platform/forge/limits-invocation/ |
+| `useInfiniteQuery` (TanStack Query 5) | `initialPageParam` and `getNextPageParam` are required; a null next parameter ends the list. Used for the ledger's keyset pages. | https://github.com/tanstack/query/blob/v5.90.3/docs/framework/react/reference/useInfiniteQuery.md |
+
+How the phase was built:
+
+- **One rule for reading the ledger** (`src/pipeline/ledger-view.ts`), used by the Ledger page, the issue panel and the Auditor's tool. Jira admins and approvers read everything. Everyone else reads the entries of projects they can browse, asked of Jira as that person on every call, and never the entries with no project (settings and rule changes). Only approvers are told which changes can be reverted.
+- **Policies.** A rule change is appended to the ledger (`policy-change`, with the rule id, the action, and the rule's name, effect, priority and enabled flag) before the rule is stored. Admins only. The list has an inline priority field and an enable switch; each saves at once and is its own ledger entry.
+- **Dry run** (`src/pipeline/dry-run.ts`). The same validation, the same read of the target as the caller, the same detectors and the same policy evaluation as a live call, then it stops: no Jira write, no request, no ledger entry, and the rule's last-matched time is not touched. A draft rule can be tried along with the stored rules without saving it; the result says whether the draft matched, did not match (and on which condition), was skipped as disabled, or was never reached.
+- **Live run from the bench** goes through `runWriteTool`, the function every agent call goes through, with the agent label "Test bench". Admins only, and the button asks once more before it runs.
+- **Ledger page.** Filters are applied by the server. Pages are keyset pages on `seq`. "Verify chain" walks the whole chain and records the check, as the daily job does. A checkpoint is `{seq, hash, ts}`; the page offers the one from the check just made as a file, and compares a pasted or chosen checkpoint with the entry stored at that position now. The page states the limit in words: the chain detects edits to stored rows, and only a checkpoint kept outside the app detects a rewrite of the whole chain.
+- **Export** is built in the browser from the same pages the list uses (200 rows a call, 5,000 rows at most, and it says so when it stops there). CSV follows RFC 4180, and text that a spreadsheet would run as a formula gets a leading apostrophe.
+- **Settings.** Only the ten settings on the page can be saved through it; the two setup flags cannot. A group name Jira does not know, or a model Forge does not list, is refused. LLM spend is summed from the stored briefs per model and priced at today's prices from the model list; if a used model is no longer listed the total says "Unknown" and no figure is invented.
+- **Issue panel.** The issue comes from the invocation context Jira supplies, never from the page. The person must be able to see the issue. Anyone who can sees that a change is waiting and the issue's ledger entries; the content of a held change is returned only to an approver or to the person who asked for it.
+- **Auditor tools.** `query-ledger` takes five optional text inputs (project, actor, tool, decision, since), reads up to 200 rows inside the caller's scope, and returns counts for all of them plus the newest 40 rows. `since` accepts `7d`, `24h` or a date; anything else is explained, not guessed at. `verify-chain` walks the chain for an approver; for anyone else it reports the latest recorded check and says that it is not a new one.
+
+Limits, stated plainly:
+
+- `verify-chain` and the page's "Verify chain" read the whole ledger in one invocation. That is fine at this size (under a hundred entries on the test site). A very large ledger would need the walk split across invocations, as the daily job's five-minute limit already allows; that is not built.
+- The Actor filter lists the people seen in the entries loaded so far, not every user of the site.
+- A dry run reads the target issue from Jira as the caller, so it needs the same read permission a live call needs, and the excerpts it shows are text that person can already read.
+
+## Phase 6 exit test (live, 13 Dec 2026)
+
+Versions 5.5.0 and 5.6.0 on the development site (both minor). `forge lint`: no issues. 660 tests in 25 files pass. Everything below was done in the browser on the admin page as the one admin user, on 5.5.0 unless it says otherwise.
+
+| Check | Result |
+|---|---|
+| **A new rule changes the next Test bench run** | Before: `add-label` `bench-check` on CLSD-7. Dry run: Cleared by "Allow comments and labels", no detector fired, all eight rules listed with why each did or did not match. Live run: Executed, entries 48 (cleared) and 49 (executed); Jira's own API then listed the label. Rule made in the editor: "Hold labels in CLSD (exit test)", priority 5, effect hold, tool `add-label`, project CLSD (entry 50, `policy-change`). After: `add-label` `bench-check-2` on CLSD-7. Dry run: Held by the new rule. Live run: Held, request `171d6df4-8cc0-4f70-9866-bcd3cb6c654a`, entry 51; nothing was written to the issue. |
+| "Test this rule" in the editor | Before the rule was saved, the same call was tried against the draft: "This rule matches the call and decides it", Held, with the draft marked "(this draft)" in the rule list. Nothing was stored. |
+| **Revert from the Ledger drawer** | Entry 49 opened in the drawer (full record, hash, previous hash, "Refers to #48"). "Revert this change" answered "Reverted. The previous value is back." Jira's own API listed `bench-check` and `clearance-sample` before the click and only `clearance-sample` after it. Entries 52 (revert) and 53 (how the revert went); the rail drew the dashed link from 52 back to 49 and marked 49 "Reverted". |
+| **The Auditor answers from real ledger rows** | In Rovo chat the agent picker lists "Clearance Auditor". Asked "What did agents change in project CLSD this week?", it answered "4 calls cleared, 7 held, and 3 refused, resulting in 8 executed changes" and listed the eight executions by issue, tool, the person acted for and the self-reported label ("Test bench", "Sample scenario"), then the two reverts and the one change made while enforcement was off. The eight match the ledger: CLSD-7 `add-label` at 15:17:21Z is entry 49, and the revert's own execution entry (53) is not counted as a change. |
+| Ledger page | 53 entries on the rail, newest first. "Verify chain": "Intact. 53 entries checked", with the checkpoint for entry 53. That checkpoint typed back in: "Match". The same with two characters of the hash changed: "Mismatch". Export gathered "53 entries ready" and offered JSON and CSV. |
+| Issue panel | CLSD-7 has an "Agent activity" button with the app's icon; the panel opened under the description. It showed the held change (rule, reason, expiry, the labels now and after, the four-eyes notice with Approve disabled), "Open the full request", and the issue's nine entries on the mini rail. The hold was rejected from the panel with a note (entry 54) and the panel redrew without it. An entry clicked on the rail opened below it with the whole record. |
+| Settings | Every section rendered from the stored settings; LLM spend reads "No model has been called yet". Snapshot retention saved as 31 ("Saved: snapshot retention. The change is in the ledger.") and then back to 30, two `settings-change` entries. The review board switch was not touched. The Connect section shows `https://mcp.atlassian.com/forge/f67ba2d4-411d-492e-9b89-c84f2c4f155d` and the four sets of steps. |
+| Policies list | The new rule showed "6 min ago" under last matched after the held run. It was then deleted from the editor (confirm step, a second `policy-change` entry), leaving the eight default rules. |
+
+Found by the test and fixed in 5.6.0:
+
+- The entry that records how a revert went (53 above) read "Executed, Add label" with a green stamp, the same as a change. An execution entry is written for three things: a change made, a change Jira would not make, and the outcome of a revert. The views now carry an `outcome` (`src/domain/ledger/outcome.ts`: done, failed, revert-done, revert-failed) and the screens say "Executed", "Failed", "Revert applied" or "Revert failed", with the failure ones in the refused colour. Tests were written first and failed first.
+- On a narrow frame the priority box in the Policies list was too small for two digits beside the browser's stepper. It has a minimum width now.
+
+Both were looked at again on 5.6.0: entry 53 reads "Revert applied" in the neutral colour on the Ledger rail, and the priorities read 10 to 80 in full. The Ledger then showed entries 55 and 56 (`settings-change`) and 57 (`policy-change`, the deletion).
+
+Not verified:
+
+- **Saving a file.** The checkpoint, JSON and CSV buttons were not clicked, because saving a file to the developer's machine needs their say-so. The export did gather its rows; what is untested is the browser's save from inside the Forge frame.
+- The Copy button for the MCP endpoint, the checkpoint file chooser, "Open the full request" and "Open the ledger" from the panel (each opens a new tab), and Revert from the panel's inline entry.
+- The new pages in the dark theme and by keyboard alone. They use the same tokens and controls as the Phase 5 screens, which were read in both themes.
+- Anything as a second user: a non-admin approver on the Ledger and the panel, and a user who is neither (project-scoped ledger, no revert marks, no content of someone else's hold). Those rules are covered by unit tests only; the site has one user.
+- `query-ledger` and `verify-chain` from an outside MCP client. They are declared under `rovo:mcp`, but an organisation admin has not switched them on for outside clients, and the Auditor was asked only the one question above ("Is the ledger chain intact?" was not asked in chat).
+
+Things on the site this test changed: entries 48 to 57 (50 is the rule's creation, 55 and 56 the retention change and its undoing, 57 the rule's deletion); CLSD-7 has the "Agent activity" panel open and its labels are as they were (`clearance-sample`); the test rule is gone; snapshot retention is 30 again; nothing is pending; one Rovo chat with the Auditor exists in the developer's chat history.
+
 ## Corrections to the build prompt
 
 1. **Resolver timeout.** The prompt says UI resolvers have 25 s. The limits page gives 25 s only for "UI modules invoked by Forge Remote" and does not state a figure for ordinary Custom UI resolvers. Treat 25 s as the working budget for approve-and-execute. Measured in Phase 3: approve and execute took 1.3 to 2.4 s.
@@ -363,6 +425,11 @@ Things on the site this test changed: sample issues CLSD-7 and CLSD-8 exist (CLS
 21. **`permissions.content.styles` is not set.** The prompt says inline styles need `unsafe-inline`. The app sets style only through the DOM (React `style` props and Radix positioning), which the policy allows, and the console shows no violation. The stricter policy is kept.
 22. **The light `held` colour fails AA as small text.** `#B86E00` on `#F5F2EA` is 3.6:1. A darker `held-text` token, `#8F5500`, is used for small text; the given colour stays for the stamp, outlines and icons.
 23. **The sample scenario asks for a project.** The prompt describes one button. The admin picks the project first, because the app cannot know which project may receive test issues.
+24. **The Ledger page replaces "Agent changes".** Phase 5 shipped a plain list of executed changes with a Revert button. The Ledger page shows the same changes with everything else, and Revert lives in its entry drawer, so the list and its resolver were removed. The old address `/changes` opens the Ledger.
+25. **"Any user: ledger rows for projects they can browse" is applied to the Auditor too.** The prompt gives that rule for the page. The Auditor's `query-ledger` follows it as well, and tells the model which scope the answer covers, so an agent cannot be used to read more of the ledger than its user can.
+26. **Export is made in the browser.** The prompt says "JSON/CSV export". A resolver answer has a size limit and a web trigger that returns data would not be static, so the page gathers the rows through the ordinary paged read and builds the file itself. It stops at 5,000 rows and says so.
+27. **The issue panel shows an entry below the rail, not in a drawer.** The panel's frame is only as tall as its content, so a side drawer would be clipped. The app's own pages keep the drawer.
+28. **`verify-chain` has an unused input.** The prompt lists it with no inputs. The action is declared with one optional text input, "note", which the handler ignores, because an action with an empty `inputs` map was not something the docs show.
 
 ## Findings from the live test
 

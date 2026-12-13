@@ -16,7 +16,6 @@ import {
   Stamp,
   VerdictBars,
   ago,
-  decisionVerdict,
   plural,
   statusStamp,
   toolName,
@@ -25,6 +24,7 @@ import {
 import type { ChainEntry, IconName, Verdict } from '../../../ui-kit/src';
 import { api } from '../api';
 import type { Home as HomeData, RecentEntry, SampleResult, SetupStep, Tally } from '../api';
+import { EVENT_WORDS, entryTitle, entryVerdict, entryWord } from '../entries';
 import { Link } from '../router';
 import { Loaded, Person, SampleTag, useNow } from '../shared';
 
@@ -393,34 +393,6 @@ const FIGURES: ReadonlyArray<{ key: keyof Omit<Tally, 'total'>; label: string; i
   { key: 'notEnforced', label: 'Not enforced', icon: 'eye', tone: 'neutral' },
 ];
 
-const EVENT_WORDS: Record<string, string> = {
-  decision: 'Decision',
-  approval: 'Approved',
-  rejection: 'Rejected',
-  execution: 'Executed',
-  expiry: 'Expired',
-  'target-changed': 'Target changed',
-  revert: 'Reverted',
-  'policy-change': 'Rules changed',
-  'settings-change': 'Setting changed',
-};
-
-function entryVerdict(entry: RecentEntry): Verdict {
-  if (entry.event === 'decision') return decisionVerdict(entry.decision);
-  if (entry.event === 'approval' || entry.event === 'execution') return 'cleared';
-  if (entry.event === 'rejection') return 'refused';
-  if (entry.event === 'target-changed') return 'held';
-  return 'neutral';
-}
-
-function entryTitle(entry: RecentEntry): string {
-  if (entry.event === 'decision') {
-    const word = entry.decision === null ? 'Decision' : entry.decision.charAt(0).toUpperCase() + entry.decision.slice(1);
-    return `${word}${entry.enforced ? '' : ' (not enforced)'}`;
-  }
-  return EVENT_WORDS[entry.event] ?? entry.event;
-}
-
 function Overview({ home }: { home: HomeData }) {
   const [range, setRange] = useState<'day' | 'week'>('day');
   const [selected, setSelected] = useState<{ entry: RecentEntry; y: number } | null>(null);
@@ -592,7 +564,7 @@ function EntryDetail({ entry, home }: { entry: RecentEntry; home: HomeData }) {
     <div className="ck-stack">
       <div className="ck-row">
         <Stamp verdict={entryVerdict(entry)} size="sm" enforced={entry.enforced}>
-          {entryTitle(entry).replace(' (not enforced)', '')}
+          {entryWord(entry)}
         </Stamp>
         {entry.sample && <SampleTag />}
       </div>

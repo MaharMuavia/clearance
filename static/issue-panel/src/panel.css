@@ -1,0 +1,23 @@
+/* The issue panel: the same paper and ink as the app, in a narrow column inside the issue. */
+
+html,
+body {
+  background: transparent;
+}
+
+#root {
+  padding: 2px 2px calc(var(--u) * 2);
+}
+
+.panel-hold {
+  border-left: 3px solid var(--held);
+}
+
+.panel-entry {
+  border-color: var(--ink);
+}
+
+.panel-foot {
+  font-size: 13px;
+  color: var(--muted);
+}

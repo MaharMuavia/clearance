@@ -20,6 +20,16 @@ export function Field({ label, hint, htmlFor, children }: { label: string; hint?
   );
 }
 
+/** A labelled checkbox. Native, so space toggles it and it is announced as a checkbox. */
+export function Check({ checked, onChange, disabled, children }: { checked: boolean; onChange: (checked: boolean) => void; disabled?: boolean; children: ReactNode }) {
+  return (
+    <label className="ck-check">
+      <input type="checkbox" checked={checked} disabled={disabled} onChange={(event) => onChange(event.target.checked)} />
+      <span>{children}</span>
+    </label>
+  );
+}
+
 /** A segmented control with arrow-key movement between its options. */
 export function Segmented<T extends string>({
   value,

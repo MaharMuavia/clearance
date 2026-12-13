@@ -10,6 +10,7 @@ import { snapshotRepo } from '../db/snapshot-repo';
 import { forgeSql } from '../db/sql';
 import { seedDefaultRules } from '../jobs/bootstrap';
 import { jiraClient } from '../jira/client';
+import { listModels } from '../llm/forge-llm';
 import type { PipelineDeps } from './deps';
 
 /** The queue declared in manifest.yml for the review board's consumer. */
@@ -23,6 +24,7 @@ export const liveDeps: PipelineDeps = {
   requests: requestRepo(forgeSql),
   snapshots: snapshotRepo(forgeSql),
   checks: chainCheckRepo(forgeSql),
+  models: listModels,
   seedDefaults: (now) => seedDefaultRules(forgeSql, now),
   briefs: briefRepo(forgeSql),
   board: {

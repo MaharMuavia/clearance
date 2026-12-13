@@ -27,7 +27,7 @@ function countdown(ms: number): string {
   return `${s} s`;
 }
 
-function Expiry({ at }: { at: number }) {
+export function Expiry({ at }: { at: number }) {
   const now = useNow(1000);
   const left = at - now;
   return (
@@ -38,7 +38,7 @@ function Expiry({ at }: { at: number }) {
   );
 }
 
-function Decide({ request, onOutcome }: { request: Detail; onOutcome: (outcome: Outcome) => void }) {
+export function Decide({ request, onOutcome }: { request: Detail; onOutcome: (outcome: Outcome) => void }) {
   const client = useQueryClient();
   const id = useId();
   const [note, setNote] = useState('');

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { StoredBrief } from '../db/brief-repo';
+import type { StoredRule } from '../db/policy-repo';
 import type { Brief } from '../domain/board/brief';
 import type { Json } from '../domain/ledger/canonical';
 import { mayDecide } from '../domain/requests/authorize';
@@ -8,6 +9,7 @@ import type { FieldDiff } from '../domain/requests/display-diff';
 import { isOverdue } from '../domain/requests/lifecycle';
 import type { HoldRequest, RequestStatus } from '../domain/requests/model';
 import { REVERSIBLE, WRITE_TOOLS } from '../domain/tools/catalog';
+import type { Actor } from '../jira/gateway';
 import type { Caller, PipelineDeps } from '../pipeline/deps';
 import { loadRole } from '../pipeline/roles';
 
@@ -21,8 +23,19 @@ import { loadRole } from '../pipeline/roles';
 
 export type Refusal = { ok: false; code: 'NOT_APPROVER' | 'NOT_ADMIN' | 'NOT_FOUND' | 'INVALID_INPUT' | 'ERROR'; reason: string };
 export const refuse = (code: Refusal['code'], reason: string): Refusal => ({ ok: false, code, reason });
-const NOT_APPROVER = refuse('NOT_APPROVER', 'Only Jira admins and members of the approvers group can see this.');
+export const NOT_APPROVER = refuse('NOT_APPROVER', 'Only Jira admins and members of the approvers group can see this.');
+export const NOT_ADMIN = refuse('NOT_ADMIN', 'Only Jira admins can see or change this.');
 export const UNIDENTIFIED = refuse('NOT_APPROVER', 'You could not be identified.');
+
+export const SESSION: Actor = { kind: 'session' };
+
+/** Null when the caller is a Jira admin, asked of Jira on every call; otherwise the refusal to return. */
+export async function adminOnly(deps: Pick<PipelineDeps, 'jira'>, caller: Caller | null): Promise<Refusal | null> {
+  if (caller === null) return UNIDENTIFIED;
+  const admin = await deps.jira.isAdmin(SESSION);
+  if (!admin.ok) return refuse('ERROR', `Your Jira permissions could not be read (${admin.error}). Nothing was changed.`);
+  return admin.data ? null : NOT_ADMIN;
+}
 
 const effectiveStatus = (request: HoldRequest, now: number): RequestStatus => (isOverdue(request, now) ? 'expired' : request.status);
 const reversible = (tool: string): boolean => WRITE_TOOLS.some((candidate) => candidate === tool && REVERSIBLE[candidate]);
@@ -170,58 +183,39 @@ export async function getApproval(deps: PipelineDeps, payload: unknown, caller: 
   // Someone who may not see it gets the same answer as for an id that does not exist.
   if (request === null || (!role.approver && request.requester !== caller.accountId)) return missing;
 
-  const now = deps.now();
-  const status = effectiveStatus(request, now);
-  const rule = request.ruleId === null ? null : ((await deps.policies.list()).find((stored) => stored.rule.id === request.ruleId)?.rule.name ?? request.ruleId);
   const allowed = mayDecide({ ...role.facts, fourEyes: settings.fourEyes, approver: caller.accountId, requester: request.requester });
   return {
     ok: true,
-    request: {
-      ...item(request, now),
-      inputs: request.inputs,
-      before: request.before,
-      diff: displayDiff(request.tool, request.inputs, request.before),
-      hits: request.hits.map((hit) => ({ signal: hit.signal, technique: hit.technique, source: hit.source ?? null, excerpt: hit.excerpt })),
-      rule,
-      decisionNote: request.decisionNote,
-      failureReason: request.failureReason,
-      reversible: reversible(request.tool),
-      canDecide: status === 'pending' && allowed.ok,
-      board: boardView(await deps.briefs.get(request.id).catch(() => null), now),
-    },
+    request: await approvalDetail(deps, request, allowed.ok, deps.now(), await deps.policies.list()),
     people: await namesFor(deps, [request.requester, request.decidedBy]),
   };
 }
 
-export interface ChangeItem {
-  /** The seq of the ledger entry that recorded the execution. */
-  seq: number;
-  tool: string;
-  issueKey: string;
-  createdAt: number;
-  requestId: string | null;
-  reversible: boolean;
-  reverted: boolean;
-}
-
-export type ChangeList = { ok: true; items: ChangeItem[] } | Refusal;
-
-export async function listChanges(deps: PipelineDeps, caller: Caller | null): Promise<ChangeList> {
-  if (caller === null) return UNIDENTIFIED;
-  const role = await loadRole(deps.jira, await deps.settings.load());
-  if (!role.ok) return refuse('ERROR', role.reason);
-  if (!role.approver) return NOT_APPROVER;
-  const snapshots = await deps.snapshots.listRecent(LIST_LIMIT);
+/**
+ * Everything about one held request, content included. Call it only for someone who may see
+ * that content: an approver, or the requester.
+ *
+ * @param mayDecide whether the person looking is allowed to approve or reject it.
+ */
+export async function approvalDetail(
+  deps: Pick<PipelineDeps, 'briefs'>,
+  request: HoldRequest,
+  mayDecide: boolean,
+  now: number,
+  rules: readonly StoredRule[],
+): Promise<ApprovalDetail> {
+  const rule = request.ruleId === null ? null : (rules.find((stored) => stored.rule.id === request.ruleId)?.rule.name ?? request.ruleId);
   return {
-    ok: true,
-    items: snapshots.map((snapshot) => ({
-      seq: snapshot.ledgerSeq,
-      tool: snapshot.tool,
-      issueKey: snapshot.issueKey,
-      createdAt: snapshot.createdAt,
-      requestId: snapshot.requestId,
-      reversible: reversible(snapshot.tool),
-      reverted: snapshot.revertedSeq !== null,
-    })),
+    ...item(request, now),
+    inputs: request.inputs,
+    before: request.before,
+    diff: displayDiff(request.tool, request.inputs, request.before),
+    hits: request.hits.map((hit) => ({ signal: hit.signal, technique: hit.technique, source: hit.source ?? null, excerpt: hit.excerpt })),
+    rule,
+    decisionNote: request.decisionNote,
+    failureReason: request.failureReason,
+    reversible: reversible(request.tool),
+    canDecide: effectiveStatus(request, now) === 'pending' && mayDecide,
+    board: boardView(await deps.briefs.get(request.id).catch(() => null), now),
   };
 }

@@ -27,6 +27,8 @@ export interface RequestRepo {
    * the UPDATE only matches while the request is still in `from`.
    */
   transition(id: string, from: RequestStatus, to: RequestStatus, patch?: TransitionPatch): Promise<boolean>;
+  /** Requests about one issue, in any status, newest first. */
+  listByIssue(issueKey: string, limit: number): Promise<HoldRequest[]>;
   /** Pending requests whose expiry time has passed, oldest first. */
   listOverdue(now: number, limit: number): Promise<HoldRequest[]>;
   /** Requests in any of the given statuses, newest first. */
@@ -174,6 +176,14 @@ export function requestRepo(db: SqlPort): RequestRepo {
       const rows = await db.select(
         `SELECT ${COLUMNS} FROM requests WHERE requester = ? ORDER BY created_at DESC, id DESC ${limitClause(limit, 50)}`,
         [requester],
+      );
+      return rows.map(decode);
+    },
+
+    async listByIssue(issueKey, limit) {
+      const rows = await db.select(
+        `SELECT ${COLUMNS} FROM requests WHERE issue_key = ? ORDER BY created_at DESC, id DESC ${limitClause(limit, 50)}`,
+        [issueKey],
       );
       return rows.map(decode);
     },

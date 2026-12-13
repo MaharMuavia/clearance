@@ -178,7 +178,8 @@ describe('the overview', () => {
     expect(home.overview.topCallers).toEqual([{ accountId: 'acc-alice', n: 3 }]);
     expect(home.people).toMatchObject({ 'acc-alice': 'Alice Example' });
     expect(home.pending).toBe(1);
-    expect(home.recent[0]).toMatchObject({ event: 'decision', decision: 'held', tool: 'update-field', issue: 'PROJ-1', sample: false });
+    expect(home.recent[0]).toMatchObject({ event: 'decision', decision: 'held', tool: 'update-field', issue: 'PROJ-1', sample: false, outcome: null });
+    expect(home.recent.find((entry) => entry.event === 'execution')?.outcome).toBe('done');
     expect(home.recent[0]?.hash).toMatch(/^[0-9a-f]{64}$/);
     expect(home.recent.map((entry) => entry.seq)).toEqual([4, 3, 2, 1]);
   });

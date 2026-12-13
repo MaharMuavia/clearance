@@ -3,6 +3,7 @@ import type { StoredBrief } from '../../src/db/brief-repo';
 import type { StoredRule } from '../../src/db/policy-repo';
 import type { Snapshot } from '../../src/db/snapshot-repo';
 import { appendEntry } from '../../src/domain/ledger/append';
+import { verifyChain } from '../../src/domain/ledger/verify';
 import type { LedgerBody, StoredEntry } from '../../src/domain/ledger/chain';
 import { defaultRules } from '../../src/domain/policy/defaults';
 import type { Rule } from '../../src/domain/policy/model';
@@ -29,6 +30,8 @@ export interface World {
   briefs: Map<string, StoredBrief>;
   /** The most recent chain verification, if any. */
   lastCheck: ChainCheck | null;
+  /** The models the platform offers, with their prices in credits per million tokens. */
+  models: Array<{ model: string; status: string; inputCredits: number; outputCredits: number }>;
   /** How many times the default rules were asked for. */
   seeded: number;
   /** Request ids pushed to the review board's queue, in order. */
@@ -74,6 +77,10 @@ export function world(): World {
     briefs,
     queued,
     lastCheck: null,
+    models: [
+      { model: 'claude-haiku-5-5', status: 'active', inputCredits: 5, outputCredits: 5 },
+      { model: 'claude-sonnet-5-5', status: 'active', inputCredits: 20, outputCredits: 20 },
+    ],
     seeded: 0,
     failQueue: false,
     failBriefSave: false,
@@ -114,7 +121,23 @@ export function world(): World {
           state.settings = { ...settings };
         },
       },
-      checks: { latest: async () => structuredClone(state.lastCheck) },
+      checks: {
+        latest: async () => structuredClone(state.lastCheck),
+        record: async (id, result, by, now) => {
+          state.lastCheck = {
+            id,
+            ts: now,
+            ok: result.ok,
+            checked: result.checked,
+            headSeq: result.ok ? (result.head?.seq ?? null) : null,
+            headHash: result.ok ? (result.head?.hash ?? null) : null,
+            breakSeq: result.ok ? null : result.break.seq,
+            breakReason: result.ok ? null : result.break.reason,
+            triggeredBy: by,
+          };
+        },
+      },
+      models: async () => structuredClone(state.models),
       seedDefaults: async () => {
         state.seeded += 1;
         return 0;
@@ -145,6 +168,18 @@ export function world(): World {
           });
         },
         get: async (requestId) => structuredClone(briefs.get(requestId) ?? null),
+        usage: async () => {
+          const byModel = new Map<string, { model: string; briefs: number; inputTokens: number; outputTokens: number }>();
+          for (const stored of briefs.values()) {
+            if (stored.model === null || stored.inputTokens + stored.outputTokens === 0) continue;
+            const row = byModel.get(stored.model) ?? { model: stored.model, briefs: 0, inputTokens: 0, outputTokens: 0 };
+            row.briefs += 1;
+            row.inputTokens += stored.inputTokens;
+            row.outputTokens += stored.outputTokens;
+            byModel.set(stored.model, row);
+          }
+          return [...byModel.values()];
+        },
       },
       board: {
         enqueue: async (requestId) => {
@@ -173,12 +208,21 @@ export function world(): World {
               (entry) =>
                 (filter.event === undefined || entry.event === filter.event) &&
                 (filter.actor === undefined || entry.actor === filter.actor) &&
+                (filter.project === undefined || entry.target.project === filter.project) &&
+                (filter.projects === undefined || (entry.target.project !== null && filter.projects.includes(entry.target.project))) &&
+                (filter.issue === undefined || entry.target.issue === filter.issue) &&
+                (filter.tool === undefined || entry.tool === filter.tool) &&
+                (filter.decision === undefined || entry.decision === filter.decision) &&
+                (filter.requestId === undefined || entry.requestId === filter.requestId) &&
                 (filter.since === undefined || entry.ts >= filter.since) &&
+                (filter.until === undefined || entry.ts < filter.until) &&
                 (filter.beforeSeq === undefined || entry.seq < filter.beforeSeq),
             )
             .sort((a, b) => b.seq - a.seq)
             .slice(0, limit)
             .map((entry) => structuredClone(entry)),
+        verify: async () => verifyChain(entries),
+        hashAt: async (seq) => entries.find((entry) => entry.seq === seq)?.hash ?? null,
         decisionCounts: async (since) =>
           entries
             .filter((entry) => entry.event === 'decision' && entry.ts >= since)
@@ -198,6 +242,23 @@ export function world(): World {
         touchMatched: async (id) => {
           touched.push(id);
         },
+        insert: async (rule, by, now) => {
+          if (rules.some((stored) => stored.rule.id === rule.id)) return false;
+          rules.push({ rule: structuredClone(rule), updatedAt: now, updatedBy: by, lastMatchedAt: null });
+          return true;
+        },
+        update: async (rule, by, now) => {
+          const stored = rules.find((item) => item.rule.id === rule.id);
+          if (stored === undefined) return false;
+          Object.assign(stored, { rule: structuredClone(rule), updatedAt: now, updatedBy: by });
+          return true;
+        },
+        remove: async (id) => {
+          const index = rules.findIndex((stored) => stored.rule.id === id);
+          if (index < 0) return false;
+          rules.splice(index, 1);
+          return true;
+        },
       },
       requests: {
         insert: async (request) => {
@@ -213,6 +274,12 @@ export function world(): World {
         listByRequester: async (requester, limit) =>
           [...requests.values()]
             .filter((item) => item.requester === requester)
+            .sort((a, b) => b.createdAt - a.createdAt || (a.id < b.id ? 1 : -1))
+            .slice(0, limit)
+            .map((item) => structuredClone(item)),
+        listByIssue: async (issueKey, limit) =>
+          [...requests.values()]
+            .filter((item) => item.issueKey === issueKey)
             .sort((a, b) => b.createdAt - a.createdAt || (a.id < b.id ? 1 : -1))
             .slice(0, limit)
             .map((item) => structuredClone(item)),
@@ -252,6 +319,7 @@ export function world(): World {
           snapshots.push(structuredClone(snapshot));
         },
         getByLedgerSeq: async (ledgerSeq) => structuredClone(snapshots.find((item) => item.ledgerSeq === ledgerSeq) ?? null),
+        listByLedgerSeqs: async (seqs) => snapshots.filter((item) => seqs.includes(item.ledgerSeq)).map((item) => structuredClone(item)),
         listRecent: async (limit) =>
           [...snapshots]
             .sort((a, b) => b.ledgerSeq - a.ledgerSeq)

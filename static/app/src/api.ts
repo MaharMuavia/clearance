@@ -3,8 +3,8 @@ import type { BoardView, DayCounts } from '../../ui-kit/src';
 
 /**
  * The resolver calls these pages make, with the shapes the backend returns
- * (src/resolvers/views.ts, src/resolvers/home.ts, src/pipeline/decide-request.ts,
- * src/pipeline/revert.ts). The backend decides who may do what; nothing here grants anything.
+ * (src/resolvers/*.ts, src/pipeline/decide-request.ts, src/pipeline/revert.ts,
+ * src/pipeline/dry-run.ts, src/pipeline/ledger-view.ts). The backend decides who may do what; nothing here grants anything.
  */
 
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
@@ -63,16 +63,6 @@ export interface ApprovalDetail extends ApprovalItem {
   board: BoardView;
 }
 
-export interface ChangeItem {
-  seq: number;
-  tool: string;
-  issueKey: string;
-  createdAt: number;
-  requestId: string | null;
-  reversible: boolean;
-  reverted: boolean;
-}
-
 export interface Outcome {
   ok: boolean;
   code: string;
@@ -103,10 +93,14 @@ export interface RecentEntry {
   issue: string | null;
   project: string | null;
   refSeq: number | null;
+  outcome: ExecOutcome | null;
   hash: string;
   prevHash: string;
   sample: boolean;
 }
+
+/** How an execution entry went. null on every other entry. */
+export type ExecOutcome = 'done' | 'failed' | 'revert-done' | 'revert-failed';
 
 export interface Home {
   ok: true;
@@ -141,6 +135,217 @@ export type SetupStep = { step: 'rules' } | { step: 'approvers'; group: string |
 
 export type Filter = 'pending' | 'decided' | 'expired';
 
+/* ---------- Ledger ---------- */
+
+export interface EntryView {
+  seq: number;
+  ts: number;
+  event: string;
+  actor: string;
+  approver: string | null;
+  agentLabel: string | null;
+  tool: string | null;
+  project: string | null;
+  issue: string | null;
+  decision: string | null;
+  enforced: boolean;
+  ruleId: string | null;
+  rule: string | null;
+  requestId: string | null;
+  payloadHash: string | null;
+  refSeq: number | null;
+  detail: { [key: string]: Json };
+  outcome: ExecOutcome | null;
+  prevHash: string;
+  hash: string;
+  sample: boolean;
+  revert: 'available' | 'reverted' | 'none';
+}
+
+export interface LedgerFilters {
+  project?: string;
+  actor?: string;
+  tool?: string;
+  decision?: string;
+  from?: number;
+  to?: number;
+}
+
+export interface LedgerMeta {
+  ok: true;
+  scope: 'all' | 'projects';
+  projects: Array<{ key: string; name: string }>;
+  canVerify: boolean;
+  lastCheck: { ok: boolean; at: number; checked: number; breakSeq: number | null } | null;
+}
+
+export interface LedgerPage {
+  ok: true;
+  entries: EntryView[];
+  next: number | null;
+  people: People;
+}
+
+export interface Checkpoint {
+  seq: number;
+  hash: string;
+  ts: number;
+}
+
+export interface VerifyView {
+  ok: true;
+  code: 'INTACT' | 'BROKEN';
+  checked: number;
+  break: { seq: number; reason: string } | null;
+  checkpoint: Checkpoint | null;
+  at: number;
+}
+
+export interface CheckpointView {
+  ok: true;
+  code: 'MATCH' | 'MISMATCH' | 'MISSING';
+  seq: number;
+  ts: number;
+}
+
+/* ---------- Rules ---------- */
+
+export type Effect = 'allow' | 'hold' | 'refuse';
+
+export interface RuleMatch {
+  tools: string[];
+  projects: string[];
+  issueTypes: string[];
+  actorGroups: string[];
+  targetStatuses: string[];
+  targetStatusCategories: string[];
+  fields: string[];
+  signals: string[];
+}
+
+export interface Rule {
+  id: string;
+  name: string;
+  enabled: boolean;
+  priority: number;
+  match: RuleMatch;
+  effect: Effect;
+  reason: string;
+  rateCap: { max: number; windowMinutes: number } | null;
+}
+
+/** A rule as the editor sends it: no id yet when it is new. */
+export type RuleDraft = Omit<Rule, 'id'> & { id?: string };
+
+export interface StoredRule {
+  rule: Rule;
+  updatedAt: number;
+  updatedBy: string;
+  lastMatchedAt: number | null;
+}
+
+export interface PolicyList {
+  ok: true;
+  rules: StoredRule[];
+  defaultEffect: Effect;
+  people: People;
+}
+
+/* ---------- Test bench ---------- */
+
+export const TOOLS = ['add-comment', 'add-label', 'update-field', 'transition-issue', 'create-issue'] as const;
+export type Tool = (typeof TOOLS)[number];
+
+export interface ToolCallDraft {
+  tool: Tool;
+  inputs: Record<string, string>;
+}
+
+export type TraceStep =
+  | { ruleId: string; ruleName: string; outcome: 'disabled' }
+  | { ruleId: string; ruleName: string; outcome: 'match' }
+  | { ruleId: string; ruleName: string; outcome: 'no-match'; failedOn: string };
+
+export type DraftOutcome = { outcome: 'match' | 'disabled' | 'not-reached' } | { outcome: 'no-match'; failedOn: string };
+
+export interface DryRun {
+  ok: true;
+  code: 'DRY_RUN';
+  decision: 'cleared' | 'held' | 'refused';
+  decidedBy: 'permission' | 'policy';
+  enforced: boolean;
+  rule: string | null;
+  ruleId: string | null;
+  reason: string;
+  rateCapped: boolean;
+  signals: string[];
+  hits: Array<{ signal: string; technique: string; source: string | null; excerpt: string }>;
+  trace: TraceStep[];
+  draft: DraftOutcome | null;
+  existingRequestId: string | null;
+  target: { projectKey: string | null; issueKey: string | null; issueType: string | null };
+}
+
+export interface ToolResult {
+  status: 'executed' | 'held' | 'refused' | 'failed' | 'error';
+  requestId: string | null;
+  decision: string | null;
+  enforced: boolean;
+  rule: string | null;
+  reason: string;
+  next: string;
+  ledger: number[];
+  notified?: boolean;
+  notifyError?: string;
+}
+
+/* ---------- Settings ---------- */
+
+export interface EditableSettings {
+  mode: 'enforce' | 'monitor';
+  defaultEffect: Effect;
+  holdExpiryHours: number;
+  approversGroup: string | null;
+  fourEyes: boolean;
+  notifyApprovers: boolean;
+  snapshotRetentionDays: number;
+  reviewBoard: boolean;
+  boardModel: string;
+  boardTokenBudget: number;
+}
+
+export interface SettingsView {
+  ok: true;
+  settings: EditableSettings;
+  groups: string[];
+  models: Array<{ model: string; status: string; inputCredits: number; outputCredits: number }>;
+  spend: {
+    briefs: number;
+    inputTokens: number;
+    outputTokens: number;
+    usd: number | null;
+    byModel: Array<{ model: string; briefs: number; inputTokens: number; outputTokens: number; usd: number | null }>;
+  };
+}
+
+export interface SettingsSaved {
+  ok: true;
+  code: 'SAVED' | 'UNCHANGED';
+  settings: EditableSettings;
+  changed: string[];
+}
+
+/* ---------- Issue panel ---------- */
+
+export interface IssueActivity {
+  ok: true;
+  issueKey: string;
+  approver: boolean;
+  pending: Array<{ item: ApprovalItem; detail: ApprovalDetail | null }>;
+  entries: EntryView[];
+  people: People;
+}
+
 /** The agent label on calls the sample scenario makes (src/resolvers/home.ts). */
 export const SAMPLE_LABEL = 'Sample scenario';
 
@@ -161,8 +366,20 @@ export const api = {
   listApprovals: (filter: Filter) => call<{ ok: true; items: ApprovalItem[]; people: People } | Refusal>('listApprovals', { filter }),
   getApproval: (requestId: string) => call<{ ok: true; request: ApprovalDetail; people: People } | Refusal>('getApproval', { requestId }),
   listMine: () => call<{ ok: true; items: ApprovalItem[] } | Refusal>('listMine'),
-  listChanges: () => call<{ ok: true; items: ChangeItem[] } | Refusal>('listChanges'),
   approve: (requestId: string, note: string) => call<Outcome>('approve', { requestId, note }),
   reject: (requestId: string, note: string) => call<Outcome>('reject', { requestId, note }),
   revert: (seq: number) => call<Outcome>('revert', { seq }),
+  listPolicies: () => call<PolicyList | Refusal>('listPolicies'),
+  savePolicy: (rule: RuleDraft) => call<{ ok: true; code: 'CREATED' | 'UPDATED'; rule: Rule; ledger: number } | Refusal>('savePolicy', { rule: rule as unknown as Json }),
+  deletePolicy: (id: string) => call<{ ok: true; code: 'DELETED'; ledger: number } | Refusal>('deletePolicy', { id }),
+  dryRun: (draft: ToolCallDraft, rule?: RuleDraft) =>
+    call<DryRun | Refusal>('dryRun', { tool: draft.tool, inputs: draft.inputs, ...(rule === undefined ? {} : { draft: rule as unknown as Json }) }),
+  liveRun: (draft: ToolCallDraft) => call<{ ok: true; code: 'RAN'; result: ToolResult } | Refusal>('liveRun', { tool: draft.tool, inputs: draft.inputs }),
+  ledgerMeta: () => call<LedgerMeta | Refusal>('ledgerMeta'),
+  queryLedger: (filters: LedgerFilters, page: { beforeSeq?: number; limit?: number } = {}) => call<LedgerPage | Refusal>('queryLedger', { ...filters, ...page }),
+  verifyChain: () => call<VerifyView | Refusal>('verifyChain'),
+  checkCheckpoint: (checkpoint: Json) => call<CheckpointView | Refusal>('checkCheckpoint', { checkpoint }),
+  getSettings: () => call<SettingsView | Refusal>('getSettings'),
+  saveSettings: (patch: Partial<EditableSettings>) => call<SettingsSaved | Refusal>('saveSettings', patch as { [key: string]: Json }),
+  getIssueActivity: () => call<IssueActivity | Refusal>('getIssueActivity'),
 };

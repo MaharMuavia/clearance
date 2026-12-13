@@ -2,6 +2,7 @@ import type { WriteTool } from '../domain/tools/catalog';
 import type { PipelineDeps } from '../pipeline/deps';
 import { liveDeps } from '../pipeline/live';
 import { runWriteTool } from '../pipeline/run';
+import { queryLedgerTool, verifyChainTool } from '../pipeline/audit';
 import { getRequestStatus, listMyRequests } from '../pipeline/status';
 import { describeShape, resolveCaller } from './context';
 
@@ -79,5 +80,28 @@ export const getRequestStatusHandler = readToolHandler('get-request-status', get
 export const listMyRequestsHandler = readToolHandler('list-my-requests', listMyRequests, (reason) => ({
   status: 'error' as const,
   requests: [],
+  next: `${reason} Tell the user, and try again later.`,
+}));
+
+// The Auditor's read tools. The log line carries the status only: no filters, no rows.
+export const queryLedgerHandler = readToolHandler('query-ledger', queryLedgerTool, (reason) => ({
+  status: 'error' as const,
+  scope: 'your-projects' as const,
+  since: null,
+  count: 0,
+  truncated: false,
+  summary: { cleared: 0, held: 0, refused: 0, notEnforced: 0, executedChanges: 0, approvals: 0, rejections: 0, reverts: 0 },
+  entries: [],
+  next: `${reason} Tell the user, and try again later.`,
+}));
+
+export const verifyChainHandler = readToolHandler('verify-chain', verifyChainTool, (reason) => ({
+  status: 'error' as const,
+  fresh: false,
+  checked: null,
+  headSeq: null,
+  breakSeq: null,
+  breakReason: null,
+  checkedAt: null,
   next: `${reason} Tell the user, and try again later.`,
 }));

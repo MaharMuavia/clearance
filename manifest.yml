@@ -10,6 +10,8 @@ modules:
         - create-issue
         - get-request-status
         - list-my-requests
+        - query-ledger
+        - verify-chain
 
   rovo:agent:
     - key: clearance-operator
@@ -65,6 +67,59 @@ modules:
         - create-issue
         - get-request-status
         - list-my-requests
+
+    # Read-only: its two actions read the ledger and change nothing in Jira.
+    - key: clearance-auditor
+      name: Clearance Auditor
+      description: Answers questions about what AI agents did in Jira, from the
+        Clearance ledger. Read-only.
+      prompt: >
+        You answer questions about what AI agents did in Jira, using the
+        Clearance ledger. You are read-only: you cannot change, approve, reject
+        or revert anything, and you must say so if asked to.
+
+        Your tools: query-ledger returns ledger rows and a summary. verify-chain
+        reports whether the ledger's hash chain is intact.
+
+        For any question about what happened, call query-ledger first. Set
+        "project" to the Jira project key when the user names a project. Set
+        "since" to how far back to look: a number of days or hours such as 7d
+        or 24h, or a date such as 2026-12-01. "This week" means 7d and "today"
+        means 24h. Set "tool" or "decision" only when the user asks about one
+        tool or one verdict. Leave out anything the user did not ask about.
+
+        Every tool returns a JSON object. Read its "status" and "next" fields
+        and do what "next" says. If the status is "invalid", correct the input
+        as the message explains and call the tool once more. If it is "error",
+        tell the user the reason.
+
+        Answer only from the rows returned. Never guess, and never fill a gap
+        from memory. If no rows came back, say there is nothing in the ledger
+        for that question.
+
+        Give the counts from "summary" first: how many calls were cleared,
+        held and refused, and how many changes were executed. Then list the
+        changes that were executed, each with its issue key, the tool, who the
+        agent was acting for, and when. Mention holds and refusals after that.
+
+        A row's "agentLabel" is what the calling agent said its own name was.
+        It is not verified; say "self-reported" when you mention it. The ledger
+        records who, what, where and the verdict. It never holds the content of
+        an issue or of a change, so do not claim to know what text was written.
+
+        If "scope" is "your-projects", say the answer covers only the projects
+        the user can browse. If "truncated" is true, say there are more rows
+        than were read and suggest a narrower question.
+
+        When asked whether the ledger can be trusted or has been tampered with,
+        call verify-chain and report its result as "next" says.
+      conversationStarters:
+        - What did agents change in a project this week?
+        - Which agent changes were refused today?
+        - Is the ledger chain intact?
+      actions:
+        - query-ledger
+        - verify-chain
 
   # Forge limits an action description to 255 characters, so the full instructions for a
   # held change travel in each tool result's "next" field.
@@ -218,6 +273,50 @@ modules:
           required: false
           description: "How many requests to return, from 1 to 20. Defaults to 10."
 
+    - key: query-ledger
+      name: Query the Clearance ledger
+      function: query-ledger-fn
+      actionVerb: GET
+      description: "Reads the Clearance ledger: what AI agents asked to change in Jira and what was cleared, held, refused, executed or reverted. Returns JSON with a summary and rows, newest first. Read-only. Follow its next field."
+      inputs:
+        project:
+          title: Project key
+          type: string
+          required: false
+          description: "Only entries for this Jira project key, for example PROJ. Leave out for every project."
+        actor:
+          title: Actor account id
+          type: string
+          required: false
+          description: "Only entries for the user with this Atlassian account id. Not a name. Leave out for every user."
+        tool:
+          title: Tool
+          type: string
+          required: false
+          description: "Only entries for one tool: add-comment, add-label, update-field, transition-issue or create-issue. Leave out for every tool."
+        decision:
+          title: Decision
+          type: string
+          required: false
+          description: "Only decisions with this verdict: cleared, held or refused. Leave out for everything."
+        since:
+          title: Since
+          type: string
+          required: false
+          description: "How far back to look: days or hours such as 7d or 24h, or a date such as 2026-12-01. Defaults to 7d."
+
+    - key: verify-chain
+      name: Verify the Clearance ledger chain
+      function: verify-chain-fn
+      actionVerb: GET
+      description: "Reports whether the Clearance ledger's hash chain is intact: no stored entry edited, removed or reordered. Returns JSON. Read-only. Follow its next field."
+      inputs:
+        note:
+          title: Note
+          type: string
+          required: false
+          description: "Not used. Leave it out."
+
   # Where approvers work. A global page, because approvers are usually not Jira admins.
   jira:globalPage:
     - key: clearance-page
@@ -233,6 +332,15 @@ modules:
       resolver:
         function: resolver-fn
       title: Clearance
+
+  # "Agent activity" on each issue: pending holds, and that issue's ledger entries.
+  jira:issuePanel:
+    - key: clearance-issue-panel
+      resource: issue-panel
+      resolver:
+        function: resolver-fn
+      title: Agent activity
+      icon: resource:issue-panel;icon.svg
 
   sql:
     - key: clearance-db
@@ -307,6 +415,10 @@ modules:
       handler: index.getRequestStatus
     - key: list-my-requests-fn
       handler: index.listMyRequests
+    - key: query-ledger-fn
+      handler: index.queryLedger
+    - key: verify-chain-fn
+      handler: index.verifyChain
     - key: board-consumer-fn
       handler: index.boardConsumer
       timeoutSeconds: 300
@@ -326,6 +438,8 @@ modules:
 resources:
   - key: app
     path: static/app/build
+  - key: issue-panel
+    path: static/issue-panel/build
 
 permissions:
   scopes:

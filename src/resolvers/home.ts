@@ -1,13 +1,15 @@
 import { z } from 'zod';
+import { outcomeOf } from '../domain/ledger/outcome';
+import type { Outcome } from '../domain/ledger/outcome';
 import { summarise, DAY_MS } from '../domain/overview';
 import type { Overview } from '../domain/overview';
 import { MODES } from '../domain/settings';
 import type { AdfDoc } from '../jira/adf';
-import type { Actor } from '../jira/gateway';
 import type { Caller, PipelineDeps } from '../pipeline/deps';
+import { SAMPLE_LABEL } from '../pipeline/ledger-view';
 import { runWriteTool } from '../pipeline/run';
 import { changeSettings } from '../pipeline/settings';
-import { UNIDENTIFIED, item, namesFor, refuse } from './views';
+import { SESSION, UNIDENTIFIED, adminOnly, item, namesFor, refuse } from './views';
 import type { ApprovalItem, Refusal } from './views';
 
 /**
@@ -16,21 +18,11 @@ import type { ApprovalItem, Refusal } from './views';
  * function asks Jira again whether the caller is one.
  */
 
-const SESSION: Actor = { kind: 'session' };
-const NOT_ADMIN = refuse('NOT_ADMIN', 'Only Jira admins can see or change this.');
 const LIST_LIMIT = 50;
 const RECENT = 12;
 
-/** The agent label on every call the sample scenario makes. The pages mark these "Sample". */
-export const SAMPLE_LABEL = 'Sample scenario';
+export { SAMPLE_LABEL };
 export const SAMPLE_ISSUE_LABEL = 'clearance-sample';
-
-async function adminOnly(deps: PipelineDeps, caller: Caller | null): Promise<Refusal | null> {
-  if (caller === null) return UNIDENTIFIED;
-  const admin = await deps.jira.isAdmin(SESSION);
-  if (!admin.ok) return refuse('ERROR', `Your Jira permissions could not be read (${admin.error}). Nothing was changed.`);
-  return admin.data ? null : NOT_ADMIN;
-}
 
 export interface RecentEntry {
   seq: number;
@@ -43,6 +35,8 @@ export interface RecentEntry {
   issue: string | null;
   project: string | null;
   refSeq: number | null;
+  /** How an execution went; null for every other entry. */
+  outcome: Outcome | null;
   hash: string;
   prevHash: string;
   /** Made by the sample scenario. */
@@ -90,6 +84,7 @@ export async function getHome(deps: PipelineDeps, caller: Caller | null): Promis
       issue: entry.target.issue,
       project: entry.target.project,
       refSeq: entry.refSeq,
+      outcome: outcomeOf(entry.event, entry.detail),
       hash: entry.hash,
       prevHash: entry.prevHash,
       sample: entry.agentLabel === SAMPLE_LABEL,

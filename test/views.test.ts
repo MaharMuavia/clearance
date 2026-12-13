@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { resolverCaller } from '../src/actions/context';
 import { approveRequest } from '../src/pipeline/decide-request';
 import { runWriteTool } from '../src/pipeline/run';
-import { getApproval, listApprovals, listChanges, whoAmI } from '../src/resolvers/views';
+import { getApproval, listApprovals, whoAmI } from '../src/resolvers/views';
 import { T0, world } from './helpers/memory-stores';
 import type { World } from './helpers/memory-stores';
 
@@ -119,19 +119,5 @@ describe('one request in full', () => {
     admin(false);
     expect(await getApproval(w.deps, { requestId: id }, CAROL)).toMatchObject({ ok: false, code: 'NOT_FOUND' });
     expect(await getApproval(w.deps, { requestId: 'nope' }, CAROL)).toMatchObject({ ok: false, code: 'NOT_FOUND' });
-  });
-});
-
-describe('recent agent changes', () => {
-  it('lists executed changes with whether each can still be reverted, to approvers only', async () => {
-    admin(true);
-    const approved = await approveRequest(w.deps, { requestId: id, note: 'ok' }, BOB);
-    const result = await listChanges(w.deps, BOB);
-    expect(result).toMatchObject({ ok: true });
-    if (!result.ok) return;
-    expect(result.items[0]).toMatchObject({ seq: approved.ledger.at(-1), tool: 'update-field', issueKey: 'PROJ-1', reverted: false, reversible: true, requestId: id });
-    expect(JSON.stringify(result)).not.toContain('checkout is down');
-    admin(false);
-    expect(await listChanges(w.deps, CAROL)).toMatchObject({ ok: false, code: 'NOT_APPROVER' });
   });
 });

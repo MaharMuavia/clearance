@@ -6,9 +6,12 @@ import { api } from './api';
 import type { Me } from './api';
 import { ApprovalDetail } from './pages/ApprovalDetail';
 import { Approvals } from './pages/Approvals';
-import { Changes } from './pages/Changes';
+import { Bench } from './pages/Bench';
 import { Home } from './pages/Home';
+import { Ledger } from './pages/Ledger';
 import { Mine } from './pages/Mine';
+import { Policies } from './pages/Policies';
+import { Settings } from './pages/Settings';
 import { Link, Router, useNav } from './router';
 import { Loaded } from './shared';
 
@@ -34,11 +37,14 @@ interface Destination {
 const ADMIN_NAV: Destination[] = [
   { to: '/', label: 'Home', icon: 'home' },
   { to: '/approvals', label: 'Approvals', icon: 'inbox' },
-  { to: '/changes', label: 'Agent changes', icon: 'history' },
+  { to: '/policies', label: 'Policies', icon: 'rules' },
+  { to: '/bench', label: 'Test bench', icon: 'flask' },
+  { to: '/ledger', label: 'Ledger', icon: 'link' },
+  { to: '/settings', label: 'Settings', icon: 'sliders' },
 ];
 const GLOBAL_NAV: Destination[] = [
   { to: '/approvals', label: 'Approvals', icon: 'inbox' },
-  { to: '/changes', label: 'Agent changes', icon: 'history' },
+  { to: '/ledger', label: 'Ledger', icon: 'link' },
   { to: '/mine', label: 'My requests', icon: 'user' },
 ];
 
@@ -75,22 +81,38 @@ function Rail({ nav, me, admin, current }: { nav: Destination[]; me: Me; admin: 
 }
 
 const REQUEST = /^\/approvals\/([A-Za-z0-9-]{1,64})$/;
+const RULE = /^\/policies\/([A-Za-z0-9-]{1,64})$/;
 
-/** Where a path lands: which page, and which rail entry is lit. */
-function resolve(path: string, me: Me, admin: boolean): { section: string; requestId: string | null } {
-  const request = REQUEST.exec(path)?.[1];
-  if (request !== undefined) return { section: me.isApprover ? '/approvals' : '/mine', requestId: request };
-  if (path === '/') return { section: admin ? '/' : me.isApprover ? '/approvals' : '/mine', requestId: null };
-  return { section: path, requestId: null };
+interface Place {
+  /** The rail entry that is lit. */
+  section: string;
+  requestId: string | null;
+  /** "new", or the id of the rule being edited. */
+  rule: string | null;
 }
 
-function Page({ section, requestId }: { section: string; requestId: string | null }) {
+/** Where a path lands: which page, and which rail entry is lit. */
+function resolve(path: string, me: Me, admin: boolean): Place {
+  const request = REQUEST.exec(path)?.[1];
+  if (request !== undefined) return { section: me.isApprover ? '/approvals' : '/mine', requestId: request, rule: null };
+  const rule = RULE.exec(path)?.[1];
+  if (rule !== undefined) return { section: '/policies', requestId: null, rule };
+  if (path === '/') return { section: admin ? '/' : me.isApprover ? '/approvals' : '/mine', requestId: null, rule: null };
+  // The old address of the list of agent changes, which the ledger replaced.
+  if (path === '/changes') return { section: '/ledger', requestId: null, rule: null };
+  return { section: path, requestId: null, rule: null };
+}
+
+function Page({ section, requestId, rule }: Place) {
   if (requestId !== null) {
     return <ApprovalDetail id={requestId} backTo={section === '/mine' ? { path: '/mine', label: 'My requests' } : { path: '/approvals', label: 'Approvals' }} />;
   }
   if (section === '/') return <Home />;
   if (section === '/approvals') return <Approvals />;
-  if (section === '/changes') return <Changes />;
+  if (section === '/policies') return <Policies rule={rule} />;
+  if (section === '/bench') return <Bench />;
+  if (section === '/ledger') return <Ledger />;
+  if (section === '/settings') return <Settings />;
   if (section === '/mine') return <Mine />;
   return <NoPermission>There is no page at this address.</NoPermission>;
 }

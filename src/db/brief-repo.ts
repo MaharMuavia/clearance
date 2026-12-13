@@ -30,6 +30,15 @@ export interface BriefRepo {
   claim(requestId: string, now: number): Promise<boolean>;
   save(requestId: string, brief: Brief, now: number): Promise<void>;
   get(requestId: string): Promise<StoredBrief | null>;
+  /** Tokens used by every review so far, per model. Reviews that called no model are left out. */
+  usage(): Promise<BriefUsage[]>;
+}
+
+export interface BriefUsage {
+  model: string;
+  briefs: number;
+  inputTokens: number;
+  outputTokens: number;
 }
 
 const bigint = z.union([z.number(), z.string().regex(/^\d+$/)]).transform(Number);
@@ -71,6 +80,11 @@ function decode(row: unknown): StoredBrief {
   };
 }
 
+const whole = z.union([z.number(), z.string().regex(/^\d+(\.0+)?$/)]).transform(Number);
+const usageSchema = z
+  .object({ model: z.string(), briefs: whole, input_tokens: whole, output_tokens: whole })
+  .transform((r): BriefUsage => ({ model: r.model, briefs: r.briefs, inputTokens: r.input_tokens, outputTokens: r.output_tokens }));
+
 const COLUMNS = 'request_id, status, brief_json, model, input_tokens, output_tokens, created_at, updated_at';
 
 export function briefRepo(db: SqlPort): BriefRepo {
@@ -106,6 +120,18 @@ export function briefRepo(db: SqlPort): BriefRepo {
     async get(requestId) {
       const rows = await db.select(`SELECT ${COLUMNS} FROM briefs WHERE request_id = ? LIMIT 1`, [requestId]);
       return rows[0] === undefined ? null : decode(rows[0]);
+    },
+
+    async usage() {
+      const rows = await db.select(
+        `SELECT model, COUNT(*) AS briefs, SUM(input_tokens) AS input_tokens, SUM(output_tokens) AS output_tokens
+         FROM briefs WHERE model IS NOT NULL AND (input_tokens > 0 OR output_tokens > 0) GROUP BY model`,
+      );
+      return rows.map((row) => {
+        const parsed = usageSchema.safeParse(row);
+        if (!parsed.success) throw new TypeError('a usage total is unreadable');
+        return parsed.data;
+      });
     },
   };
 }

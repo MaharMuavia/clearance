@@ -16,16 +16,21 @@ import type { SqlParam, SqlPort } from './sql';
  */
 
 export interface LedgerFilter {
-  project?: string;
-  actor?: string;
-  tool?: string;
-  decision?: Decision;
-  event?: LedgerEvent;
-  requestId?: string;
+  project?: string | undefined;
+  /** Entries in any of these projects. An empty list matches nothing. */
+  projects?: readonly string[] | undefined;
+  issue?: string | undefined;
+  actor?: string | undefined;
+  tool?: string | undefined;
+  decision?: Decision | undefined;
+  event?: LedgerEvent | undefined;
+  requestId?: string | undefined;
   /** Entries at or after this time (epoch ms). */
-  since?: number;
+  since?: number | undefined;
+  /** Entries before this time (epoch ms). */
+  until?: number | undefined;
   /** Entries with a seq below this one, for paging backwards. */
-  beforeSeq?: number;
+  beforeSeq?: number | undefined;
 }
 
 export interface LedgerRepo extends LedgerStore {
@@ -126,6 +131,7 @@ export function ledgerRepo(db: SqlPort, table = 'ledger'): LedgerRepo {
     },
 
     async query(filter, limit) {
+      if (filter.projects !== undefined && filter.projects.length === 0) return [];
       const where: string[] = [];
       const params: SqlParam[] = [];
       const add = (clause: string, value: SqlParam | undefined): void => {
@@ -134,12 +140,18 @@ export function ledgerRepo(db: SqlPort, table = 'ledger'): LedgerRepo {
         params.push(value);
       };
       add('target_project = ?', filter.project);
+      if (filter.projects !== undefined) {
+        where.push(`target_project IN (${filter.projects.map(() => '?').join(', ')})`);
+        params.push(...filter.projects);
+      }
+      add('target_issue = ?', filter.issue);
       add('actor = ?', filter.actor);
       add('tool = ?', filter.tool);
       add('decision = ?', filter.decision);
       add('event = ?', filter.event);
       add('request_id = ?', filter.requestId);
       add('ts >= ?', filter.since);
+      add('ts < ?', filter.until);
       add('seq < ?', filter.beforeSeq);
       const rows = await db.select(
         `SELECT ${columns} FROM ${table}${where.length > 0 ? ` WHERE ${where.join(' AND ')}` : ''} ORDER BY seq DESC ${limitClause(limit, MAX_PAGE)}`,

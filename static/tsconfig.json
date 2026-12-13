@@ -13,5 +13,5 @@
     "noEmit": true,
     "types": ["vite/client"]
   },
-  "include": ["app/src", "ui-kit/src", "app/vite.config.ts"]
+  "include": ["app/src", "issue-panel/src", "ui-kit/src", "app/vite.config.ts", "issue-panel/vite.config.ts"]
 }

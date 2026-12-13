@@ -26,6 +26,8 @@ export interface Snapshot {
 export interface SnapshotRepo {
   insert(snapshot: Snapshot): Promise<void>;
   getByLedgerSeq(ledgerSeq: number): Promise<Snapshot | null>;
+  /** The snapshots of these ledger entries, for the ones that have one. At most 200 seqs. */
+  listByLedgerSeqs(ledgerSeqs: readonly number[]): Promise<Snapshot[]>;
   /** Marks the snapshot as reverted. Resolves to true for exactly one caller. */
   markReverted(id: string, revertedSeq: number): Promise<boolean>;
   /** Releases a claim made by markReverted with the same seq, after the revert failed to run. */
@@ -101,6 +103,13 @@ export function snapshotRepo(db: SqlPort): SnapshotRepo {
     async getByLedgerSeq(ledgerSeq) {
       const rows = await db.select(`SELECT ${COLUMNS} FROM snapshots WHERE ledger_seq = ? LIMIT 1`, [ledgerSeq]);
       return rows[0] === undefined ? null : decode(rows[0]);
+    },
+
+    async listByLedgerSeqs(ledgerSeqs) {
+      const seqs = ledgerSeqs.filter((seq) => Number.isSafeInteger(seq)).slice(0, 200);
+      if (seqs.length === 0) return [];
+      const rows = await db.select(`SELECT ${COLUMNS} FROM snapshots WHERE ledger_seq IN (${seqs.map(() => '?').join(', ')})`, seqs);
+      return rows.map(decode);
     },
 
     async listRecent(limit) {
