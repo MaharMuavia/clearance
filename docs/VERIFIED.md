@@ -390,10 +390,19 @@ Found by the test and fixed in 5.6.0:
 
 Both were looked at again on 5.6.0: entry 53 reads "Revert applied" in the neutral colour on the Ledger rail, and the priorities read 10 to 80 in full. The Ledger then showed entries 55 and 56 (`settings-change`) and 57 (`policy-change`, the deletion).
 
+Saving files, on 5.6.0, with the developer's go-ahead (the three files went to their Downloads folder through the browser's own save dialog):
+
+| File | Result |
+|---|---|
+| `clearance-ledger-2026-12-13.json` (47,442 bytes) | Parses. `exportedAt`, `scope: all`, `filters: {}`, `truncated: false`, the names of the people, and 57 entries, seq 57 down to 1 with none missing. Each entry's `prevHash` equals the `hash` of the entry before it. |
+| `clearance-ledger-2026-12-13.csv` (20,364 bytes) | CRLF lines, the 19-column header, 57 rows, 19 cells in every row when read by the RFC 4180 rules. Every row's `hash` and `prev_hash` equal the JSON export's. |
+| `clearance-checkpoint-57.json` (117 bytes) | `seq`, `hash`, `ts`; the hash equals entry 57's in the export. Its text typed back into "Verify a saved checkpoint": "Match. Entry #57 still has the hash in this checkpoint". "Verify chain" just before it: "Intact. 57 entries checked". |
+
+So a file made in the page does save from inside the Forge frame, as the iframe page says.
+
 Not verified:
 
-- **Saving a file.** The checkpoint, JSON and CSV buttons were not clicked, because saving a file to the developer's machine needs their say-so. The export did gather its rows; what is untested is the browser's save from inside the Forge frame.
-- The Copy button for the MCP endpoint, the checkpoint file chooser, "Open the full request" and "Open the ledger" from the panel (each opens a new tab), and Revert from the panel's inline entry.
+- The Copy button for the MCP endpoint, the checkpoint file chooser (the checkpoint was typed in, not chosen as a file), "Open the full request" and "Open the ledger" from the panel (each opens a new tab), and Revert from the panel's inline entry.
 - The new pages in the dark theme and by keyboard alone. They use the same tokens and controls as the Phase 5 screens, which were read in both themes.
 - Anything as a second user: a non-admin approver on the Ledger and the panel, and a user who is neither (project-scoped ledger, no revert marks, no content of someone else's hold). Those rules are covered by unit tests only; the site has one user.
 - `query-ledger` and `verify-chain` from an outside MCP client. They are declared under `rovo:mcp`, but an organisation admin has not switched them on for outside clients, and the Auditor was asked only the one question above ("Is the ledger chain intact?" was not asked in chat).
