@@ -494,7 +494,7 @@ In the browser, on 5.9.0 unless it says otherwise:
 
 Not verified:
 
-- **The clean-site test the phase is judged by**: a first-time user reaching a working, non-empty product in under two minutes following only `docs/JUDGES.md`. It needs distribution switched on, the install link, and a second site, which are the developer's steps. `docs/JUDGES.md` has not been followed by anyone yet, and still has a marker where the link goes.
+- **The clean-site test the phase is judged by**: a first-time user reaching a working, non-empty product in under two minutes following only `docs/JUDGES.md`. It needs distribution switched on, the install link, and a second site, which are the developer's steps. On 14 Dec 2026 the console showed "Not sharing"; switching to Sharing asks for a company or department, a support contact, a privacy policy, terms of service and the "Stores personal data?" answer, then which Atlassian app the link installs onto (https://developer.atlassian.com/platform/forge/distribute-your-apps/). `docs/JUDGES.md` has not been followed by anyone yet, and still has a marker where the link goes.
 - **The install guard on a real first install.** It is unit-tested; a new installation of the production build would be its first real run.
 - The new pages in the dark theme. Switching Jira's theme is the developer's setting.
 - The screen fixes that need a failure to show: a refresh failing under a half-typed note, a setup step that does not reach the server, a rejected priority, a failed "Load older entries". They are in the code and type-checked; nothing on the site was broken on purpose to see them.
@@ -547,6 +547,7 @@ Things on the site this test changed: ledger entries 58 to 64; HR-1 is as it was
 
 - Whether the calling MCP client is identifiable. Assume not; `agentLabel` stays self-reported.
 - Whether impersonation needs any admin consent beyond installing the app.
+- **Whether an Atlassian account id stored on its own is "personal data"** for the user privacy guide (https://developer.atlassian.com/cloud/jira/platform/user-privacy-developer-guide/, read 14 Dec 2026). The guide defines personal data as "any information that relates to an identified or identifiable living individual", gives email, avatar, username and full name as examples, and says "all apps storing personal data must report" through the Personal data reporting API. It does not say which side of the line a bare account id falls on, and does not mention Forge. Clearance stores account ids (who asked, who approved) in the ledger and in held requests, and stores no name, email or avatar: names are read from Jira each time a page is drawn. It does not call the reporting API. This matters in two places: the "Stores personal data?" answer on the developer console's Distribution form, which is the developer's to give, and, if the answer is yes, a reporting job that is not built and that would have to reconcile erasing a closed account's id with an append-only ledger. Open.
 
 ## Scaffolding (removed in Phase 7)
 
