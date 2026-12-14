@@ -149,6 +149,18 @@ describe('reading the ledger', () => {
     expect(page.entries.find((entry) => entry.seq === 1)?.outcome).toBeNull();
   });
 
+  it('keeps the payload hash from someone who is not an approver', async () => {
+    // The hash of a held change with few possible values (a status, a priority) can be guessed back.
+    const mine = await queryLedger(w.deps, {}, CAROL);
+    if (!mine.ok) throw new Error(mine.reason);
+    expect(mine.entries.length).toBeGreaterThan(0);
+    expect(mine.entries.every((entry) => entry.payloadHash === null)).toBe(true);
+    admin(true);
+    const all = await queryLedger(w.deps, {}, BOB);
+    if (!all.ok) throw new Error(all.reason);
+    expect(all.entries.at(-1)?.payloadHash).toMatch(/^[0-9a-f]{64}$/);
+  });
+
   it('does not offer a revert to someone who may not revert', async () => {
     const page = await queryLedger(w.deps, { event: 'execution' }, CAROL);
     if (!page.ok) throw new Error(page.reason);
@@ -282,12 +294,16 @@ describe('the Auditor tools', () => {
     expect(w.lastCheck).toMatchObject({ ok: true, triggeredBy: 'acc-bob' });
   });
 
-  it('gives everyone else the latest recorded check', async () => {
+  it('tells everyone else whether the latest recorded check passed and when, and nothing more', async () => {
     expect(await verifyChainTool(w.deps, {}, CAROL)).toMatchObject({ status: 'unknown', fresh: false });
     admin(true);
     await verifyChainTool(w.deps, {}, BOB);
     admin(false);
-    expect(await verifyChainTool(w.deps, {}, CAROL)).toMatchObject({ status: 'intact', checked: 5, fresh: false });
+    const seen = await verifyChainTool(w.deps, {}, CAROL);
+    expect(seen).toMatchObject({ status: 'intact', fresh: false });
+    expect(seen.checkedAt).not.toBeNull();
+    // How long the ledger is, and where a break is, are for approvers: the page keeps them back too.
+    expect(seen).toMatchObject({ checked: null, headSeq: null, breakSeq: null, breakReason: null });
   });
 });
 

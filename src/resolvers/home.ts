@@ -209,7 +209,7 @@ export async function createSample(deps: PipelineDeps, payload: unknown, caller:
   ] as const;
   const calls: Array<{ tool: string; issueKey: string; status: string; requestId: string | null }> = [];
   for (const step of plan) {
-    const result = await runWriteTool(deps, step.tool, { issueKey: step.issueKey, ...step.inputs, agentLabel: SAMPLE_LABEL }, caller);
+    const result = await runWriteTool(deps, step.tool, { issueKey: step.issueKey, ...step.inputs }, caller, 'sample');
     calls.push({ tool: step.tool, issueKey: step.issueKey, status: result.status, requestId: result.requestId ?? null });
   }
   return { ok: true, code: 'CREATED', issues: [clean.data.key, tainted.data.key], calls };

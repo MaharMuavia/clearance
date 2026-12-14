@@ -13,7 +13,7 @@
 
 const TABLE_NAME = /^[a-z][a-z0-9_]{0,40}$/;
 
-/** The ledger table definition, reusable under another name by the development self-test. */
+/** The ledger table definition. The name is a parameter so a test can build the same table under another name. */
 export function ledgerTableDdl(table: string): string {
   if (!TABLE_NAME.test(table)) throw new RangeError('invalid table name');
   return `CREATE TABLE IF NOT EXISTS ${table} (
@@ -45,6 +45,12 @@ export interface Migration {
   name: string;
   statement: string;
 }
+
+/**
+ * The table the newest migration creates. The schema guard reads from it to learn whether
+ * an installation's tables are all there, so it must name the last table added below.
+ */
+export const NEWEST_TABLE = 'chain_checks';
 
 export const MIGRATIONS: readonly Migration[] = [
   { name: 'v001_create_ledger', statement: ledgerTableDdl('ledger') },

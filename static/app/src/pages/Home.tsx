@@ -62,7 +62,7 @@ function Step({ number, title, done, summary, children }: { number: string; titl
       </div>
       <div className="ck-stack sm">
         <div className="ck-row between">
-          <h3 className="ck-heading">{title}</h3>
+          <h2 className="ck-heading">{title}</h2>
           <Stamp verdict={done ? 'cleared' : 'neutral'} size="sm">
             {done ? 'Done' : 'To do'}
           </Stamp>
@@ -74,7 +74,15 @@ function Step({ number, title, done, summary, children }: { number: string; titl
   );
 }
 
-function StepError({ result }: { result: { ok: boolean; reason?: string } | undefined }) {
+/** @param failed the call itself did not come back, so there is no answer to show. */
+function StepError({ result, failed }: { result: { ok: boolean; reason?: string } | undefined; failed: boolean }) {
+  if (failed) {
+    return (
+      <Notice tone="refused" icon="alert">
+        This step did not reach Clearance, so nothing was saved. Try again.
+      </Notice>
+    );
+  }
   if (result === undefined || result.ok) return null;
   return (
     <Notice tone="refused" icon="alert">
@@ -104,7 +112,7 @@ function RulesStep({ home }: { home: HomeData }) {
           </Button>
         </div>
       )}
-      <StepError result={step.data} />
+      <StepError result={step.data} failed={step.isError} />
     </Step>
   );
 }
@@ -177,7 +185,7 @@ function ApproversStep({ home }: { home: HomeData }) {
           </Button>
         </div>
       )}
-      <StepError result={step.data} />
+      <StepError result={step.data} failed={step.isError} />
     </Step>
   );
 }
@@ -240,7 +248,7 @@ function ModeStep({ home }: { home: HomeData }) {
           </Button>
         </div>
       )}
-      <StepError result={step.data} />
+      <StepError result={step.data} failed={step.isError} />
     </Step>
   );
 }

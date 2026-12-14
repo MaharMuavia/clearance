@@ -29,6 +29,8 @@ function errorName(error: unknown): string {
 export function writeToolHandler(tool: WriteTool, deps: PipelineDeps = liveDeps) {
   return async (payload: unknown, context: unknown): Promise<string> => {
     const started = Date.now();
+    // If the tables cannot be made, the pipeline reports the storage error itself.
+    await deps.ready().catch(() => undefined);
     const result = await runWriteTool(deps, tool, payload, resolveCaller(context));
     console.info(
       JSON.stringify({
@@ -58,6 +60,7 @@ function readToolHandler<T extends { status: string }>(
     const started = Date.now();
     let result: T;
     try {
+      await deps.ready();
       result = await run(deps, payload, resolveCaller(context));
     } catch (error) {
       result = failure(`Clearance could not read its records (${errorName(error)}).`);

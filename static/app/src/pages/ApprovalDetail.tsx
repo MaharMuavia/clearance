@@ -63,14 +63,14 @@ export function Decide({ request, onOutcome }: { request: Detail; onOutcome: (ou
         Approving executes exactly the change shown above, at once, as the requester.{' '}
         {request.reversible ? 'It can be reverted afterwards.' : 'This kind of change cannot be reverted from Clearance.'}
       </p>
-      {!request.canDecide && <Notice icon="info">You cannot approve this request: it is your own, or you are not an approver. An approver can still reject it.</Notice>}
+      {!request.canDecide && <Notice icon="info">You cannot approve this request: it is your own, or you are not an approver. An approver can still reject it. On a site with one approver, a Jira admin can switch the four-eyes rule off in Settings.</Notice>}
       <div className="ck-field">
         <label className="ck-label" htmlFor={id}>
           Note (required)
         </label>
-        <textarea id={id} className="ck-textarea" value={note} maxLength={NOTE_MAX} onChange={(event) => setNote(event.target.value)} aria-describedby={`${id}-hint`} />
+        <textarea id={id} className="ck-textarea" value={note} maxLength={NOTE_MAX} required aria-required="true" onChange={(event) => setNote(event.target.value)} aria-describedby={`${id}-hint`} />
         <span className="ck-hint" id={`${id}-hint`}>
-          Recorded in the ledger with your decision. {NOTE_MAX - note.length} characters left.
+          Kept with the request and shown to the person who asked. {NOTE_MAX - note.length} characters left.
         </span>
       </div>
       <div className="ck-row">

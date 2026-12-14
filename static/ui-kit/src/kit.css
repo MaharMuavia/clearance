@@ -1261,7 +1261,8 @@ a {
 /* The rules a call was put to, in order. The one that decided is ruled in ink. */
 .ck-trace > li {
   display: grid;
-  grid-template-columns: 20px minmax(0, 1fr) auto;
+  /* Both text columns may shrink and wrap: a long reason must not push the rule's name out. */
+  grid-template-columns: 20px minmax(0, 3fr) minmax(0, 2fr);
   align-items: baseline;
   gap: 10px;
   padding: 7px calc(var(--u) * 2);
@@ -1282,4 +1283,43 @@ a {
 
 .ck-trace > li.draft {
   background: var(--paper);
+}
+
+/* ---------- Phase 7: accessibility pass ---------- */
+
+/* Browsers pick their own placeholder grey, and some of them fail 4.5:1 on these surfaces. */
+.ck-input::placeholder,
+.ck-textarea::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+/* The skeleton's bars are faint on purpose; the words are what says the page is loading. */
+.ck-skeleton-label {
+  height: auto !important;
+  width: auto !important;
+  background: none !important;
+  animation: none !important;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* A table that scrolls sideways can be reached and scrolled from the keyboard. */
+.ck-table-wrap:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* Long ids and hashes break instead of pushing their column wider. */
+.ck-wrap {
+  overflow-wrap: anywhere;
+}
+
+/* Headings and the page take focus after a move to another page so that reading carries on
+   from there. They are not controls, so they are not ringed. */
+main:focus,
+h1:focus,
+.ck-outcome:focus,
+.panel-entry:focus {
+  outline: none;
 }

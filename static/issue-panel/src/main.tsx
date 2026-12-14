@@ -13,7 +13,9 @@ const queryClient = new QueryClient({
 
 /** Follow the host's light or dark theme before anything is drawn, as the app does. */
 async function start(): Promise<void> {
-  await view.theme.enable().catch(() => undefined);
+  // If the host does not say which theme is on, the tokens follow the browser's setting, which
+  // may not be the host's. The panel then draws its own paper so its text stays readable.
+  await view.theme.enable().catch(() => document.documentElement.classList.add('own-paper'));
   const root = document.getElementById('root');
   if (root !== null) {
     createRoot(root).render(

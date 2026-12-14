@@ -8,6 +8,9 @@ import { Loaded, Person, SampleTag, useNow } from '../shared';
 
 /** The approvals queue: what is waiting, what was decided, what ran out of time. */
 
+/** How many requests the server sends for one filter. */
+const LIST_LIMIT = 50;
+
 const FILTERS: ReadonlyArray<{ value: Filter; label: string }> = [
   { value: 'pending', label: 'Pending' },
   { value: 'decided', label: 'Decided' },
@@ -102,11 +105,14 @@ export function Approvals() {
           data.items.length === 0 ? (
             <EmptyState title={EMPTY[filter].title}>{EMPTY[filter].text}</EmptyState>
           ) : (
-            <div className="ck-sheet flush">
-              <Table caption={`${filter} held changes`} head={requestHead(true)}>
-                <RequestRows items={data.items} people={data.people} now={now} showRequester />
-              </Table>
-            </div>
+            <>
+              <div className="ck-sheet flush">
+                <Table caption={`${filter} held changes`} head={requestHead(true)}>
+                  <RequestRows items={data.items} people={data.people} now={now} showRequester />
+                </Table>
+              </div>
+              {data.items.length >= LIST_LIMIT && <p className="ck-small ck-muted">Showing the newest {LIST_LIMIT}. Older ones are in the ledger.</p>}
+            </>
           )
         }
       </Loaded>

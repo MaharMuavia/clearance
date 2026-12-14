@@ -28,7 +28,18 @@ export interface ChainEntry {
 const ROW = 64;
 const DOT_Y = 20;
 
-export function ChainRail({ entries, breakSeq = null, onSelect }: { entries: readonly ChainEntry[]; breakSeq?: number | null; onSelect?: (entry: ChainEntry) => void }) {
+/** @param expanded the entry whose record is open on the page, where the caller shows one in place; leave out otherwise. */
+export function ChainRail({
+  entries,
+  breakSeq = null,
+  onSelect,
+  expanded,
+}: {
+  entries: readonly ChainEntry[];
+  breakSeq?: number | null;
+  onSelect?: (entry: ChainEntry) => void;
+  expanded?: number | null;
+}) {
   const index = new Map(entries.map((entry, position) => [entry.seq, position]));
   const arcs = entries.flatMap((entry, position) => {
     const target = entry.revert && entry.refSeq !== null ? index.get(entry.refSeq) : undefined;
@@ -46,7 +57,7 @@ export function ChainRail({ entries, breakSeq = null, onSelect }: { entries: rea
           return (
             <li key={entry.seq} className={classes}>
               <span aria-hidden="true" />
-              <button type="button" className="ck-chain-body" onClick={() => onSelect?.(entry)} aria-label={`Ledger entry ${entry.seq}`}>
+              <button type="button" className="ck-chain-body" onClick={() => onSelect?.(entry)} aria-expanded={expanded === undefined ? undefined : expanded === entry.seq}>
                 <span className="ck-chain-dot" aria-hidden="true" />
                 <span className="ck-chain-main">
                   <span className="ck-chain-line">{entry.title}</span>

@@ -1,6 +1,6 @@
 import { router, view } from '@forge/bridge';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button, ChainRail, Diff, Icon, Stamp, plural, toolName } from '../../ui-kit/src';
 import type { BoardView } from '../../ui-kit/src';
 import { api } from '../../app/src/api';
@@ -17,6 +17,8 @@ import { Loaded, OutcomeNotice, Person, SampleTag, useNow } from '../../app/src/
  */
 
 const ACTIVITY = ['issue-activity'] as const;
+/** How many ledger entries the server sends for one issue. */
+const ENTRY_LIMIT = 30;
 
 /** The Clearance page, from the ids in this extension's local id. Null if they cannot be read. */
 const appPath = (localId: string | undefined): string | null => {
@@ -56,8 +58,19 @@ function CompactBrief({ board }: { board: BoardView }) {
   );
 }
 
-function Hold({ item, detail, approver, people }: { item: ApprovalItem; detail: ApprovalDetail | null; approver: boolean; people: People }) {
-  const [outcome, setOutcome] = useState<Outcome | null>(null);
+function Hold({
+  item,
+  detail,
+  approver,
+  people,
+  onOutcome,
+}: {
+  item: ApprovalItem;
+  detail: ApprovalDetail | null;
+  approver: boolean;
+  people: People;
+  onOutcome: (outcome: Outcome) => void;
+}) {
   return (
     <li className="ck-sheet ck-stack panel-hold">
       <div className="ck-row between top">
@@ -82,12 +95,16 @@ function Hold({ item, detail, approver, people }: { item: ApprovalItem; detail: 
             {detail.reason}
             {detail.rule !== null && <span className="ck-muted"> Rule: {detail.rule}.</span>}
           </p>
-          {detail.diff.map((field) => (
-            <div key={field.field} className="ck-stack sm">
-              <div className="ck-label">{field.field}</div>
-              <Diff before={field.before} after={field.after} />
-            </div>
-          ))}
+          {detail.diff.length === 0 ? (
+            <p className="ck-muted">This change cannot be shown as a comparison. Open the full request to see what was asked for.</p>
+          ) : (
+            detail.diff.map((field) => (
+              <div key={field.field} className="ck-stack sm">
+                <div className="ck-label">{field.field}</div>
+                <Diff before={field.before} after={field.after} />
+              </div>
+            ))
+          )}
           {detail.hits.length > 0 && (
             <div className="ck-row">
               <span className="ck-label">Signals</span>
@@ -99,8 +116,7 @@ function Hold({ item, detail, approver, people }: { item: ApprovalItem; detail: 
             </div>
           )}
           <CompactBrief board={detail.board} />
-          <OutcomeNotice outcome={outcome} />
-          {approver && <Decide request={detail} onOutcome={setOutcome} />}
+          {approver && <Decide request={detail} onOutcome={onOutcome} />}
           <div>
             <OpenInApp path={`/approvals/${item.id}`}>Open the full request</OpenInApp>
           </div>
@@ -113,10 +129,14 @@ function Hold({ item, detail, approver, people }: { item: ApprovalItem; detail: 
 function Entry({ entry, people, approver }: { entry: EntryView; people: People; approver: boolean }) {
   const client = useQueryClient();
   const revert = useMutation({ mutationFn: () => api.revert(entry.seq), onSuccess: () => client.invalidateQueries({ queryKey: ACTIVITY }) });
+  // The record opens below the whole rail, so focus goes to it: a keyboard or screen-reader
+  // user would otherwise have no sign that anything opened.
+  const box = useRef<HTMLElement>(null);
+  useEffect(() => box.current?.focus(), []);
   return (
-    <section className="ck-sheet ck-stack panel-entry" aria-label={`Ledger entry ${entry.seq}`}>
+    <section ref={box} tabIndex={-1} className="ck-sheet ck-stack panel-entry" aria-label={`Ledger entry ${entry.seq}`}>
       <div className="ck-row">
-        <span className="ck-heading">Entry #{entry.seq}</span>
+        <h3 className="ck-heading">Entry #{entry.seq}</h3>
         <Stamp verdict={entryVerdict(entry)} size="sm" enforced={entry.enforced}>
           {entryWord(entry)}
         </Stamp>
@@ -149,6 +169,9 @@ function Entry({ entry, people, approver }: { entry: EntryView; people: People; 
 function Activity({ data }: { data: IssueActivity }) {
   const now = useNow(30_000);
   const [selected, setSelected] = useState<number | null>(null);
+  // Kept here, not on the hold: once a hold is decided it leaves the list, and what happened
+  // to it (executed, failed, already decided by someone else) must stay on screen.
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
   const chosen = selected === null ? null : (data.entries.find((entry) => entry.seq === selected) ?? null);
 
   if (data.pending.length === 0 && data.entries.length === 0) {
@@ -156,19 +179,22 @@ function Activity({ data }: { data: IssueActivity }) {
   }
   return (
     <div className="ck-stack">
+      <OutcomeNotice outcome={outcome} />
       {data.pending.length > 0 && (
         <section className="ck-stack sm" aria-label="Waiting for approval">
           <h2 className="ck-label">Waiting for approval ({data.pending.length})</h2>
           <ul className="ck-stack">
             {data.pending.map((hold) => (
-              <Hold key={hold.item.id} item={hold.item} detail={hold.detail} approver={data.approver} people={data.people} />
+              <Hold key={hold.item.id} item={hold.item} detail={hold.detail} approver={data.approver} people={data.people} onOutcome={setOutcome} />
             ))}
           </ul>
         </section>
       )}
       {data.entries.length > 0 && (
         <section className="ck-stack sm" aria-label="Ledger entries for this issue">
-          <h2 className="ck-label">Ledger, newest first ({plural(data.entries.length, 'entry', 'entries')})</h2>
+          <h2 className="ck-label">
+            Ledger, newest first ({data.entries.length >= ENTRY_LIMIT ? `the newest ${ENTRY_LIMIT} entries` : plural(data.entries.length, 'entry', 'entries')})
+          </h2>
           <ChainRail
             entries={data.entries.map((entry) =>
               railEntry(
@@ -180,6 +206,7 @@ function Activity({ data }: { data: IssueActivity }) {
                 </>,
               ),
             )}
+            expanded={selected}
             onSelect={(entry) => setSelected((current) => (current === entry.seq ? null : entry.seq))}
           />
           {chosen !== null && <Entry key={chosen.seq} entry={chosen} people={data.people} approver={data.approver} />}

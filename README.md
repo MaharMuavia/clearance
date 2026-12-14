@@ -1,0 +1,76 @@
+# Clearance
+
+**Change control for AI agents in Jira.** Agents don't push to main. Why do they push to Jira?
+
+Clearance is a Forge app for Jira Cloud. AI agents make their Jira changes through its tools, and every call is checked by rules, held for a person when the rules say so, executed on approval, written to a tamper-evident ledger, and can be reverted.
+
+Built for Atlassian Codegeist 2026 (Apps for Software Teams; Best app with Atlassian MCP).
+
+## What it does
+
+1. An agent calls a Clearance tool: add a comment, add a label, update a field, move an issue, create an issue. The tools are exposed through Forge's `rovo:mcp` module, so they work from Rovo agents and from outside AI clients.
+2. Clearance inspects both directions: the issue the agent is acting on (was the agent steered by hidden text?) and the content it wants to write (is it leaking a secret or planting an instruction?).
+3. Rules decide: **cleared** (written now), **refused** (not written, with a reason), or **held** (waits for a person).
+4. A person approves or rejects in Jira. Approving executes the change at once, exactly as it was reviewed, even if the agent has long gone. If the issue changed in the meantime, the approver reviews again.
+5. Every decision is an entry in an append-only, hash-chained ledger. Comments, labels and field updates can be reverted with one click.
+6. A read-only Rovo agent, the Clearance Auditor, answers questions from the ledger.
+
+Agents advise; rules and people decide. No model output ever grants or executes a write.
+
+## What it does not claim
+
+Clearance governs its own tools. It does not see writes made through other connectors. To make it the control point, switch off write access for other AI connectors with Atlassian's admin controls and leave Clearance as the write path. The Settings page says the same.
+
+## Documents
+
+| File | What it is |
+|---|---|
+| [docs/JUDGES.md](docs/JUDGES.md) | Install, and a five-minute test path |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How it works, with one diagram |
+| [docs/VERIFIED.md](docs/VERIFIED.md) | Every platform fact checked against the live docs, and every live test with its result, including what was not verified |
+| [docs/DEVPOST.md](docs/DEVPOST.md) | The submission text |
+| [docs/VIDEO.md](docs/VIDEO.md) | The demo video script |
+
+## Repository layout
+
+```
+manifest.yml            Forge modules, scopes, the two agents' prompts
+src/domain/             Pure logic with unit tests: detectors, policy, hold lifecycle,
+                        hash chain, revert plan, review board forms and clamp
+src/pipeline/           The write pipeline, approval, revert, the review board, the audit tools
+src/actions/            Rovo action handlers (thin)
+src/resolvers/          The pages' backend; each one re-checks the caller's role
+src/db/                 Forge SQL repositories and migrations
+src/jira/               The Jira REST calls, always as a user, never as the app
+src/jobs/               Install, hourly and daily jobs; the review board's queue consumer
+static/ui-kit/          The design system
+static/app/             The app's pages (admin page and global page share one bundle)
+static/issue-panel/     "Agent activity" on each issue
+test/                   Unit tests (vitest)
+```
+
+## Develop
+
+Requirements: Node 22 or later, the Forge CLI (`npm install -g @forge/cli`), an Atlassian site with Rovo.
+
+```
+npm install
+npm --prefix static install
+npm run check
+```
+
+`npm run check` runs the type check, the linter, the tests and both UI builds.
+
+To run your own copy: `forge register` (this gives the app a new id in `manifest.yml`), then
+
+```
+forge lint
+forge deploy -e development
+forge install -e development --product jira --site <your-site>.atlassian.net
+```
+
+There are no environment variables and no secrets. The app calls no outside service.
+
+## Costs
+
+The review board uses Forge-hosted models, and Forge bills their tokens to the app's developer. It is switched off by default; a Jira admin can switch it on in Settings and set a token budget per review.

@@ -21,7 +21,6 @@ export const verifyChain = verifyChainHandler;
 export { boardConsumerHandler as boardConsumer } from './jobs/board-consumer';
 export { bootstrapHandler as bootstrap } from './jobs/bootstrap';
 export { dailyCheckHandler as dailyCheck } from './jobs/daily-check';
-export { devTriggerHandler as devTrigger } from './jobs/dev-trigger';
 export { hourlyHandler as hourly } from './jobs/hourly';
 
 // The backend of the Clearance pages.

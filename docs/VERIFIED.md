@@ -9,7 +9,7 @@ or the installed SDK corrected the prompt. Status is one of:
 - **Pending (live)**: needs the deployed app; not yet run.
 - **Not documented**: the docs are silent; the design does not rely on it.
 
-Last updated: 13 Dec 2026 (Phase 1). Toolchain: `@forge/cli` 16.1.0, `@forge/api` 8.6.0, `@forge/sql` 4.0.12, Node 22.24.0 locally, runtime `nodejs24.x`.
+Last updated: 14 Dec 2026 (Phase 7). Toolchain: `@forge/cli` 16.1.0, `@forge/api` 8.6.0, `@forge/sql` 4.0.12, Node 22.24.0 locally, runtime `nodejs24.x`.
 
 ## Go/no-go items (section 3 of the build prompt)
 
@@ -409,6 +409,100 @@ Not verified:
 
 Things on the site this test changed: entries 48 to 57 (50 is the rule's creation, 55 and 56 the retention change and its undoing, 57 the rule's deletion); CLSD-7 has the "Agent activity" panel open and its labels are as they were (`clearance-sample`); the test rule is gone; snapshot retention is 30 again; nothing is pending; one Rovo chat with the Auditor exists in the developer's chat history.
 
+## Hardening (Phase 7)
+
+Docs read on 14 Dec 2026:
+
+| Item | Answer | Source |
+|---|---|---|
+| `GET /rest/api/3/groups/picker` | Scope `read:jira-user`. Returns the groups whose names contain `query`, at most the site's autocomplete limit; without "Browse users and groups" only an exact match is returned. The approvers list in Settings and in setup is this picker's first page. | Atlassian OpenAPI document, operation `findGroups` |
+| `GET /rest/api/3/project/search` | Paged (`startAt`, `maxResults`, `isLast`). Now read 100 at a time, up to 1,000 projects. | https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-projects/ |
+| `forge eligibility` | `forge eligibility -e <environment>` reports on the deployed version. | CLI help, 16.1.0 |
+
+**Removed.** The `dev-selftest` web trigger, its function, `src/jobs/selftest.ts` and `src/jobs/dev-trigger.ts`. After the deploy of 5.7.0 the old trigger address answers 424, not 200. The Settings and Ledger pages do what it did.
+
+**Clean installs.** The install trigger creates the tables beside the installation, not before it, so a person could open the app a few seconds too early and get an error, with the hourly job as the next chance. Every resolver and tool call now starts with a guard (`src/db/ready.ts`): one small read of the newest table the first time a process is used, and if that fails, the migrations and default rules are run on the spot. It costs nothing on a warm function and is safe beside the install trigger.
+
+**Two independent reviews** were run by separate reviewers that had not written the code: one of every resolver, tool and log line against the role rules, one of every screen for its loading, empty, error and no-permission states, keyboard use, focus and contrast. Neither found a critical hole. Each finding below was checked in the code before it was acted on, and each server-side fix has a test that failed first.
+
+Server side, fixed:
+
+| Finding | Fix |
+|---|---|
+| Ledger entries were filed under the project in the key the caller typed, not the one Jira answered with. Jira answers the old key of a moved issue, so a write could land on NEW-9 and be recorded under OLD: missing from NEW's readers and visible to OLD's. | Entries are filed under the project Jira returns. A call through an old key is refused with the current key ("has been moved and is now NEW-9"), which also removes a hold that could never be approved. |
+| A call naming an issue the caller cannot see was recorded as a refusal under that issue's project, with the caller's free-text agent label: a way to write rows into another project's ledger view. | Such a refusal is recorded under no project, which only approvers and admins can read. A refusal about an issue the caller can see keeps its project. |
+| "Sample scenario" and "Test bench" were ordinary agent labels, so an agent could send them and have a real hold marked Sample. | The two names are reserved: refused from a tool's inputs, and set by the pipeline itself for the app's own pages. |
+| The agent label was any 80 characters and is handed to the Auditor's model. | One line of letters, digits, spaces and `. _ - / ( ) + : @ #`. The Auditor's prompt says the label is a name chosen by the caller and never an instruction. Plain words still pass, so this limits structure (line breaks, quotes, markup), not persuasion. |
+| No ceiling on holds per person: each is a row, an email to approvers and, with the board on, a billed review. | At most 20 changes waiting per person. The next is refused and recorded with cause `too-many-pending`. Repeating a call that is already waiting still returns its request. |
+| `verify-chain` told someone who is not an approver how long the ledger is and where a break is; the Ledger page keeps both back. | Such a caller is told whether the latest recorded check passed and when, nothing else. |
+| `whoAmI` returned the approvers group and the four-eyes setting to every user. | It returns the role and the mode. The mode stays visible to all on purpose, so nobody mistakes a monitored site for an enforced one. |
+| The payload hash was shown to anyone who could read an entry. For a held change with few possible values it could be guessed back. | Shown to approvers only. |
+| Someone with more than 50 projects, who is not an approver, saw only part of the ledger. | The project list is read in pages. |
+| The issue panel looked for waiting requests among the 20 newest about the issue. | Among the 50 newest. |
+
+Screens, fixed:
+
+- A refresh that fails no longer replaces the page, and anything typed into it, with an error; what was loaded stays under a line saying it may be out of date. This mattered most on a held request, which refreshes every five seconds while a review is running, exactly when the approver is typing the note.
+- The issue panel lost the result of Approve or Reject, because the card that showed it left the list. The result is now kept above the list, and takes focus.
+- Home's setup steps said nothing when a save did not reach the server.
+- "Nothing here" replaces "could not be loaded, try again" for a request or page that does not exist.
+- After a move to another page, focus goes to the new page's heading. After a decision, focus goes to the result. Confirm steps (delete a rule, run live) put focus on the safe answer. A link inside a table row navigated twice.
+- Ledger rail entries were announced only as "Ledger entry 42"; they now read their verdict, tool, target and age. The filter on Approvals and Home was announced as tabs with no panels; it is a group of toggle buttons. The chart's description gives each day's split in words. Placeholder text has an explicit colour. Scrolling tables can be reached from the keyboard.
+- A rejected priority in the Policies list stayed in its box as if saved. A test-bench or rule-test result stayed on screen, looking current, after the call was edited; it is now marked as belonging to the earlier call.
+- A failed "Load older entries" threw away the entries already shown.
+- Closing the drawer puts focus back on the entry that opened it (found in the live test, not by the review). On a short page in the narrow layout the navigation no longer stretches to fill the height.
+- Monitor mode was not stated anywhere on a narrow frame, where the rail's foot is hidden.
+- The decision note's hint said it was recorded in the ledger. It is kept with the request; the ledger holds no free text. The hint says so now.
+
+Reported and left as they are, with the reason:
+
+- **A request stuck in `approved`** if an invocation dies between the claim and the write. Not seen; approve and execute measured 1.3 to 2.4 s against a 25 s budget. A reaper is not built. Such a request would show as approved, not executed, and the ledger would have the approval without an execution.
+- **Issue security levels.** Someone who can browse a project reads the ledger entries for its issues, including issues hidden from them by a security level. Entries hold the key, the tool and the verdict, not content. The build prompt's rule is "projects they can browse".
+- **Approvers act across projects.** A member of the approvers group can read a held change, and approve it, in a project they cannot browse. That is the role as specified.
+- **The approvers list** is the first page of Jira's group picker. On a site with very many groups a group may be missing from the list.
+- **`describeSqlError`** logs the first 300 characters of a database error. Its three callers run statements whose parameters are ids, times and the built-in rules, so no issue content can be in it. It must not be used around statements that carry request or snapshot data.
+- **Verifying the chain** reads the whole ledger in one invocation and each approver's check is stored. Fine at this size; see the limits in the Phase 6 section.
+- The keyboard order of the segmented filter changed: Tab moves between its buttons, where arrow keys did before.
+
+## Phase 7 exit test (14 Dec 2026)
+
+Versions 5.7.0 to 5.10.0 on the development site (all minor), and **2.0.0 in production**. 693 tests in 27 files pass; type check and lint clean; both bundles build. `forge lint`: no issues. `forge eligibility` for development and for production: "eligible for the Runs on Atlassian program". The manifest has no external permission.
+
+Run so far, through the outside MCP client (so through the real tool handlers on Forge):
+
+| Check | Result |
+|---|---|
+| A reserved label is refused | `add-label` on CLSD-7 with `agentLabel: "Sample scenario"`: `refused`, "is reserved for Clearance's own calls", no ledger entry, nothing written. |
+| `verify-chain` from an outside client | `intact`, `fresh: true`, 59 entries checked. First time this tool was called from outside Rovo. |
+| `query-ledger` from an outside client | `project: HR`, `since: 24h`: status `ok`, scope `all`, the two entries below, with the summary counts. First time from outside Rovo. |
+| The removed web trigger | Its old address answers HTTP 424. |
+
+**A mistake in the test, stated plainly.** To check that a call about an unseen issue is filed under no project, `add-label` was called for `HR-1` on the assumption that no such issue exists. It does: the demo site has an HR project. Clearance did what its rules say (cleared by "Allow comments and labels") and added the label `phase7-check` to HR-1, entries 58 and 59. HR-1 had no labels before. Once the developer had signed the browser in again, entry 59 was reverted from the Ledger drawer (entries 60 and 61) and Jira's own API listed no labels on HR-1.
+
+In the browser, on 5.9.0 unless it says otherwise:
+
+| Check | Result |
+|---|---|
+| An unseen issue is filed under no project | `add-label` for `ZZQX-1`, after Jira's API answered 404 for project ZZQX: `refused`, "does not exist or you cannot see it", entry 62. On the Ledger the entry reads "Refused, Add label" with no project and no issue. |
+| Keyboard on the Ledger | Tab runs through the six filters and Export into the rail, each with a visible ring, and the page scrolls to keep focus in view. Enter on an entry opens the drawer with focus on Close; Escape closes it and focus is back on that entry. On 5.8.0 focus was lost at that point and the next Tab went to the top of the page; that was fixed in 5.9.0 and seen working. |
+| Confirm step on the Test bench | By keyboard: fields filled, Dry run, then Enter on "Run live". Focus lands on Cancel, ringed. Nothing ran. |
+| An old result is marked | After the dry run the label was edited: "This result is for the call as it was before you changed it." The rule trace shows every rule's name in full beside its reason. |
+| Filter buttons | On Approvals the filter is three buttons, the chosen one filled; Tab moves between them with a ring. "Decided" lists the rejected requests. |
+| The issue panel keeps a result | A hold was made on CLSD-7 through the outside client (`update-field` dueDate, no rule matched so the default held it, request `fa4afce7-41ee-47f3-b2e6-cceeda59bad9`, entry 63). In the panel the form shows the new hint and the four-eyes sentence. Rejected with a note (entry 64): the card left, and "Rejected. Nothing was changed." stayed at the top of the panel, scrolled into view. |
+| Navigation takes focus | Enter on the Home link: the Overview opened with focus on the page. The ring this drew round the whole page on 5.8.0 was removed in 5.9.0 (headings and the page are not controls). |
+| Short pages in the narrow layout | On 5.9.0 the navigation stretched to fill the height of a nearly empty page (Approvals with nothing waiting). Fixed in 5.10.0; not looked at again after that deploy. |
+
+Not verified:
+
+- **The clean-site test the phase is judged by**: a first-time user reaching a working, non-empty product in under two minutes following only `docs/JUDGES.md`. It needs distribution switched on, the install link, and a second site, which are the developer's steps. `docs/JUDGES.md` has not been followed by anyone yet, and still has a marker where the link goes.
+- **The install guard on a real first install.** It is unit-tested; a new installation of the production build would be its first real run.
+- The new pages in the dark theme. Switching Jira's theme is the developer's setting.
+- The screen fixes that need a failure to show: a refresh failing under a half-typed note, a setup step that does not reach the server, a rejected priority, a failed "Load older entries". They are in the code and type-checked; nothing on the site was broken on purpose to see them.
+- The monitor-mode line on a narrow frame (the site was not switched to monitor).
+- The review board with real models, still (see Phase 4).
+
+Things on the site this test changed: ledger entries 58 to 64; HR-1 is as it was (no labels); CLSD-7 is unchanged (the due-date change was rejected); nothing is pending; the production environment exists but is installed nowhere.
+
 ## Corrections to the build prompt
 
 1. **Resolver timeout.** The prompt says UI resolvers have 25 s. The limits page gives 25 s only for "UI modules invoked by Forge Remote" and does not state a figure for ordinary Custom UI resolvers. Treat 25 s as the working budget for approve-and-execute. Measured in Phase 3: approve and execute took 1.3 to 2.4 s.
@@ -439,6 +533,8 @@ Things on the site this test changed: entries 48 to 57 (50 is the rule's creatio
 26. **Export is made in the browser.** The prompt says "JSON/CSV export". A resolver answer has a size limit and a web trigger that returns data would not be static, so the page gathers the rows through the ordinary paged read and builds the file itself. It stops at 5,000 rows and says so.
 27. **The issue panel shows an entry below the rail, not in a drawer.** The panel's frame is only as tall as its content, so a side drawer would be clipped. The app's own pages keep the drawer.
 28. **`verify-chain` has an unused input.** The prompt lists it with no inputs. The action is declared with one optional text input, "note", which the handler ignores, because an action with an empty `inputs` map was not something the docs show.
+29. **Reserved agent labels and a ceiling on waiting changes.** Neither is in the build prompt. An agent may not call itself "Sample scenario" or "Test bench", and one person can have at most 20 changes waiting for approval. Both came out of the Phase 7 security review.
+30. **The segmented filter is toggle buttons, not Radix Tabs.** The prompt lists Radix for tabs. Tabs with no tab panels are announced wrongly by a screen reader, so the filter is a labelled group of buttons with `aria-pressed`, and the Radix Tabs package is no longer a dependency.
 
 ## Findings from the live test
 
@@ -452,8 +548,8 @@ Things on the site this test changed: entries 48 to 57 (50 is the rule's creatio
 - Whether the calling MCP client is identifiable. Assume not; `agentLabel` stays self-reported.
 - Whether impersonation needs any admin consent beyond installing the app.
 
-## Scaffolding that will be removed
+## Scaffolding (removed in Phase 7)
 
-- The `dev-selftest` web trigger, its function, `src/jobs/selftest.ts` and `src/jobs/dev-trigger.ts`. In development only, the trigger runs the storage self-test, switches the site between enforce and monitor (`?do=mode-monitor`, `?do=mode-enforce`), changes one setting (`?do=set&k=...&v=...`), each recorded in the ledger, runs the hourly job (`?do=hourly`) writes a content-free summary of the newest ledger entries to the log (`?do=ledger`) and logs the models Forge LLMs offers with their prices (`?do=llm-models`, which uses no tokens). It stands in for the Settings and Ledger screens until Phase 6 and is removed in Phase 7 before the production deploy.
+- Removed on 14 Dec 2026, before any production deploy. What it was: the `dev-selftest` web trigger, its function, `src/jobs/selftest.ts` and `src/jobs/dev-trigger.ts`. In development only, the trigger runs the storage self-test, switches the site between enforce and monitor (`?do=mode-monitor`, `?do=mode-enforce`), changes one setting (`?do=set&k=...&v=...`), each recorded in the ledger, runs the hourly job (`?do=hourly`) writes a content-free summary of the newest ledger entries to the log (`?do=ledger`) and logs the models Forge LLMs offers with their prices (`?do=llm-models`, which uses no tokens). It stood in for the Settings and Ledger screens until Phase 6.
 
 Removed in Phase 2: the `phase0-probe` action and the identity fallback chain in the Phase 0 `add-comment`.

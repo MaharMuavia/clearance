@@ -24,8 +24,6 @@ export interface Me {
   isAdmin: boolean;
   isApprover: boolean;
   mode: string;
-  fourEyes: boolean;
-  approversGroup: string | null;
 }
 
 export interface ApprovalItem {

@@ -21,3 +21,12 @@ body {
   font-size: 13px;
   color: var(--muted);
 }
+
+/* The host gave no theme: the panel stands on its own paper instead of the issue page. */
+html.own-paper body {
+  background: var(--paper);
+}
+
+html.own-paper #root {
+  padding: calc(var(--u) * 2);
+}

@@ -103,6 +103,8 @@ export function Bench() {
   const [draft, setDraft] = useState(emptyCall());
   const [armed, setArmed] = useState(false);
   const [shown, setShown] = useState<'dry' | 'live' | null>(null);
+  /** The call was edited after the result on screen was produced. */
+  const [edited, setEdited] = useState(false);
   const dry = useMutation({ mutationFn: () => api.dryRun(cleanCall(draft)) });
   const live = useMutation({ mutationFn: () => api.liveRun(cleanCall(draft)), onSuccess: () => client.invalidateQueries() });
   const ready = callReady(draft);
@@ -111,6 +113,7 @@ export function Bench() {
   const change = (next: typeof draft): void => {
     setDraft(next);
     setArmed(false);
+    setEdited(true);
   };
 
   return (
@@ -138,6 +141,7 @@ export function Bench() {
               disabled={!ready || busy}
               onClick={() => {
                 setShown('dry');
+                setEdited(false);
                 dry.mutate();
               }}
             >
@@ -151,12 +155,14 @@ export function Bench() {
                   onClick={() => {
                     setArmed(false);
                     setShown('live');
+                    setEdited(false);
                     live.mutate();
                   }}
                 >
                   <Icon name="play" /> Yes, run it for real
                 </Button>
-                <Button variant="quiet" onClick={() => setArmed(false)}>
+                {/* Focus lands on the safe answer; the button that opened this pair is gone. */}
+                <Button variant="quiet" autoFocus onClick={() => setArmed(false)}>
                   Cancel
                 </Button>
               </>
@@ -180,6 +186,7 @@ export function Bench() {
             </h2>
           </div>
           {shown === null && <p className="ck-muted">Nothing has been run yet.</p>}
+          {shown !== null && edited && !busy && <Notice icon="info">This result is for the call as it was before you changed it.</Notice>}
           {shown === 'dry' && dry.isPending && <p className="ck-muted">Rehearsing{'\u{2026}'}</p>}
           {shown === 'live' && live.isPending && <p className="ck-muted">Running{'\u{2026}'}</p>}
           {shown === 'dry' && dry.isError && <ErrorState title="The dry run did not complete" reason="The request did not reach Clearance. Nothing was written." onRetry={() => dry.mutate()} />}

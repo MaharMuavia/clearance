@@ -8,7 +8,7 @@ import { requestRepo } from '../db/request-repo';
 import { settingsStore } from '../db/settings-store';
 import { snapshotRepo } from '../db/snapshot-repo';
 import { forgeSql } from '../db/sql';
-import { seedDefaultRules } from '../jobs/bootstrap';
+import { ensureSchema, seedDefaultRules } from '../jobs/bootstrap';
 import { jiraClient } from '../jira/client';
 import { listModels } from '../llm/forge-llm';
 import type { PipelineDeps } from './deps';
@@ -34,6 +34,7 @@ export const liveDeps: PipelineDeps = {
     },
   },
   settings: settingsStore,
+  ready: ensureSchema,
   now: () => Date.now(),
   newId: () => randomUUID(),
 };

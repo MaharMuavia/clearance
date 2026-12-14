@@ -31,6 +31,8 @@ const clean = (path: string | undefined): string => {
 
 export function Router({ children }: { children: ReactNode }) {
   const [path, setPath] = useState('/');
+  /** Counts moves the person made, as opposed to the first path the host reports. */
+  const [moves, setMoves] = useState(0);
   const history = useRef<HostHistory | null>(null);
 
   useEffect(() => {
@@ -43,7 +45,10 @@ export function Router({ children }: { children: ReactNode }) {
         if (!alive) return;
         history.current = host;
         setPath(clean(host.location.pathname));
-        stop = host.listen((location) => setPath(clean(location.pathname)));
+        stop = host.listen((location) => {
+          setPath(clean(location.pathname));
+          setMoves((n) => n + 1);
+        });
       })
       .catch(() => undefined);
     return () => {
@@ -55,7 +60,22 @@ export function Router({ children }: { children: ReactNode }) {
   const go = useCallback((to: string) => {
     history.current?.push(to);
     setPath(clean(to));
+    setMoves((n) => n + 1);
   }, []);
+
+  // After a move the link that was pressed is gone, and focus with it. It goes to the new
+  // page's heading (or the page itself while that is loading), so a keyboard user carries on
+  // from the top of the page and a screen reader says where they are.
+  useEffect(() => {
+    if (moves === 0) return undefined;
+    const frame = requestAnimationFrame(() => {
+      const target = document.querySelector<HTMLElement>('main h1') ?? document.querySelector<HTMLElement>('main');
+      if (target === null) return;
+      target.tabIndex = -1;
+      target.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [moves]);
 
   // A new page starts at its top, as a page load would.
   useEffect(() => {
@@ -77,6 +97,8 @@ export function Link({ to, className, current, children, label }: { to: string; 
   const follow = (event: MouseEvent<HTMLAnchorElement>): void => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
     event.preventDefault();
+    // A link inside a clickable row: the row must not navigate a second time.
+    event.stopPropagation();
     go(to);
   };
   return (

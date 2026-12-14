@@ -1,7 +1,8 @@
 import { migrationRunner } from '@forge/sql';
 import { ledgerRepo } from '../db/ledger-repo';
 import { policyRepo } from '../db/policy-repo';
-import { MIGRATIONS } from '../db/schema';
+import { schemaGuard } from '../db/ready';
+import { MIGRATIONS, NEWEST_TABLE } from '../db/schema';
 import { describeSqlError, forgeSql } from '../db/sql';
 import type { SqlPort } from '../db/sql';
 import { defaultRules } from '../domain/policy/defaults';
@@ -65,6 +66,16 @@ export async function bootstrap(db: SqlPort = forgeSql): Promise<{ applied: stri
   const seeded = await seedDefaultRules(db, Date.now());
   return { applied, seeded };
 }
+
+/**
+ * Called at the start of every resolver and tool call. Creates the tables and the default
+ * rules if the install trigger has not got to them yet; otherwise it costs one small read
+ * the first time a process is used and nothing after that.
+ */
+export const ensureSchema = schemaGuard(
+  () => forgeSql.select(`SELECT 1 FROM ${NEWEST_TABLE} LIMIT 1`),
+  () => bootstrap(),
+);
 
 /** Handler for the lifecycle and hourly triggers. */
 export async function bootstrapHandler(): Promise<void> {

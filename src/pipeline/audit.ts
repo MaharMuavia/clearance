@@ -209,11 +209,13 @@ export async function verifyChainTool(deps: PipelineDeps, _payload: unknown, cal
   return {
     status: latest.ok ? 'intact' : 'broken',
     fresh: false,
-    checked: latest.checked,
-    headSeq: latest.headSeq,
-    breakSeq: latest.breakSeq,
-    breakReason: latest.breakReason,
+    // Whether the last check passed, and when. How long the ledger is and where a break is
+    // are for approvers, as on the Ledger page.
+    checked: null,
+    headSeq: null,
+    breakSeq: null,
+    breakReason: null,
     checkedAt: new Date(latest.ts).toISOString(),
-    next: `This is the latest recorded check, not a new one: only approvers and Jira admins can start one. Tell the user the result and when it was made. ${LIMIT_NOTE}`,
+    next: `This is the latest recorded check, not a new one: only approvers and Jira admins can start one or see its details. Tell the user the result and when it was made. ${LIMIT_NOTE}`,
   };
 }

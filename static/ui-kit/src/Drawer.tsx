@@ -14,6 +14,8 @@ import { Icon } from './Icon';
  */
 export function Drawer({ open, onClose, title, anchorY = 0, children }: { open: boolean; onClose: () => void; title: string; anchorY?: number; children: ReactNode }) {
   const body = useRef<HTMLDivElement | null>(null);
+  /** What had focus when the drawer opened. Focus goes back to it on close, so a keyboard user carries on from where they were. */
+  const opener = useRef<HTMLElement | null>(null);
   const [offset, setOffset] = useState(0);
 
   useLayoutEffect(() => {
@@ -27,7 +29,19 @@ export function Drawer({ open, onClose, title, anchorY = 0, children }: { open: 
     <Dialog.Root open={open} onOpenChange={(next) => (next ? undefined : onClose())}>
       <Dialog.Portal>
         <div className="ck-backdrop" />
-        <Dialog.Content className="ck-drawer" aria-describedby={undefined}>
+        <Dialog.Content
+          className="ck-drawer"
+          aria-describedby={undefined}
+          onOpenAutoFocus={() => {
+            opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+          }}
+          onCloseAutoFocus={(event) => {
+            if (opener.current !== null && opener.current.isConnected) {
+              event.preventDefault();
+              opener.current.focus();
+            }
+          }}
+        >
           <div ref={body} className="ck-stack" style={{ marginTop: offset }}>
             <div className="ck-row between top">
               <Dialog.Title className="ck-heading">{title}</Dialog.Title>

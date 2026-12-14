@@ -1,6 +1,7 @@
 import api, { route } from '@forge/api';
 import { z } from 'zod';
 import type { Actor, CommentBody, IssueContext, IssueState, JiraGateway, JiraResult, TransitionOption } from './gateway';
+import { collectPages } from './pages';
 
 /**
  * The Jira REST calls behind JiraGateway. Every call runs as a user (`api.asUser()` for the
@@ -146,7 +147,10 @@ const contextFieldsSchema = z.object({
 });
 
 const groupPickerSchema = z.object({ groups: z.array(z.object({ name: z.string() })) });
-const projectSearchSchema = z.object({ values: z.array(z.object({ key: z.string(), name: z.string() })) });
+const projectSearchSchema = z.object({ values: z.array(z.object({ key: z.string(), name: z.string() })), isLast: z.boolean().optional() });
+/** Projects are read 100 at a time, up to 1,000. */
+const PROJECT_PAGE = 100;
+const PROJECT_PAGES = 10;
 const userBulkSchema = z.object({ values: z.array(z.object({ accountId: z.string(), displayName: z.string().nullish() })) });
 /** Atlassian account ids: letters, digits, colon and hyphen. Anything else is not sent to Jira. */
 const ACCOUNT_ID = /^[A-Za-z0-9:-]{1,128}$/;
@@ -307,9 +311,15 @@ export const jiraClient: JiraGateway = {
   },
 
   async listProjects(actor) {
-    const result = await request(actor, route`/rest/api/3/project/search?maxResults=50&orderBy=name`, {}, projectSearchSchema);
-    if (!result.ok) return result;
-    return { ok: true, status: result.status, data: result.data.values.map((project) => ({ key: project.key, name: project.name })) };
+    // Everything the person can browse, not the first page: this list decides which ledger
+    // entries someone who is not an approver may read.
+    const all = await collectPages(async (startAt) => {
+      const page = await request(actor, route`/rest/api/3/project/search?maxResults=${PROJECT_PAGE}&startAt=${startAt}&orderBy=name`, {}, projectSearchSchema);
+      if (!page.ok) return { ok: false as const, failure: page };
+      return { ok: true as const, values: page.data.values, isLast: page.data.isLast ?? page.data.values.length < PROJECT_PAGE };
+    }, PROJECT_PAGES);
+    if (!all.ok) return all.failure;
+    return { ok: true, status: 200, data: all.values.map((project) => ({ key: project.key, name: project.name })) };
   },
 
   async userNames(actor, accountIds) {

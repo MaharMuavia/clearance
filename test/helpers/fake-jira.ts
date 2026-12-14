@@ -55,6 +55,8 @@ export class FakeJira implements JiraGateway {
   context = new Map<string, IssueContext>();
   /** Permissions the user does not hold. */
   denied = new Set<string>();
+  /** Old key to current key, for an issue that was moved to another project. Jira answers both. */
+  moved = new Map<string, string>();
   /** Projects the user can see, with the issue types that can be created in each. */
   projects = new Map<string, string[]>([['PROJ', ['Task', 'Bug', 'Story']]]);
   groups: string[] = ['jira-software-users'];
@@ -107,7 +109,7 @@ export class FakeJira implements JiraGateway {
   }
 
   private withIssue<T>(issueKey: string, run: (issue: FakeIssue) => JiraResult<T>): JiraResult<T> {
-    const issue = this.issues.get(issueKey);
+    const issue = this.issues.get(this.moved.get(issueKey) ?? issueKey);
     return issue === undefined ? fail(404) : run(issue);
   }
 

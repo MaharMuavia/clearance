@@ -219,6 +219,8 @@
 @media (max-width: 860px) {
   .shell {
     grid-template-columns: 1fr;
+    /* The page takes the spare height of a short screen; the navigation keeps its own. */
+    grid-template-rows: auto 1fr;
     gap: 0;
   }
 
@@ -255,5 +257,22 @@
 
   .figure {
     border-left: 0;
+  }
+}
+
+/* Monitor mode, said in the page itself on a narrow frame, where the rail's foot is hidden. */
+.mode-line {
+  display: none;
+  margin: 0 0 calc(var(--u) * 2);
+  padding: var(--u) calc(var(--u) * 1.5);
+  border-left: 3px solid var(--held);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13px;
+}
+
+@media (max-width: 860px) {
+  .mode-line {
+    display: block;
   }
 }

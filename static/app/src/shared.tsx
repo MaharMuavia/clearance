@@ -1,23 +1,46 @@
 import type { UseQueryResult } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { ErrorState, LoadingState, NoPermission, Notice, Tip, shortId } from '../../ui-kit/src';
+import { EmptyState, ErrorState, LoadingState, NoPermission, Notice, Tip, shortId } from '../../ui-kit/src';
 import type { Outcome, People, Refusal } from './api';
 
 /** Pieces every page uses. */
 
 const DENIED = new Set(['NOT_APPROVER', 'NOT_ADMIN']);
 
-/** A query's four states: loading, failed, refused by the server, and loaded. */
+/**
+ * A query's states: loading, failed, refused by the server, not there, and loaded.
+ *
+ * A refresh that fails does not take the page away. What was loaded stays on screen, with
+ * whatever the person has typed into it, under a line saying it may be out of date.
+ */
 export function Loaded<T extends { ok: true }>({ query, children, loading }: { query: UseQueryResult<T | Refusal>; children: (data: T) => ReactNode; loading?: string }) {
-  if (query.isPending) return <LoadingState {...(loading === undefined ? {} : { label: loading })} />;
-  if (query.isError) return <ErrorState reason={query.error instanceof Error ? query.error.message : 'The request did not complete.'} onRetry={() => void query.refetch()} />;
+  const retry = () => void query.refetch();
   const data = query.data;
+  if (data === undefined) {
+    if (query.isError) {
+      return <ErrorState reason={query.error instanceof Error ? query.error.message : 'The request did not complete.'} onRetry={retry} busy={query.isFetching} />;
+    }
+    return <LoadingState {...(loading === undefined ? {} : { label: loading })} />;
+  }
   if (!data.ok) {
     if (DENIED.has(data.code)) return <NoPermission>{data.reason}</NoPermission>;
-    return <ErrorState reason={data.reason} onRetry={() => void query.refetch()} />;
+    if (data.code === 'NOT_FOUND') return <EmptyState title="Nothing here">{data.reason}</EmptyState>;
+    return <ErrorState reason={data.reason} onRetry={retry} busy={query.isFetching} />;
   }
-  return <>{children(data)}</>;
+  return (
+    <>
+      {query.isError && (
+        <Notice tone="held" icon="alert">
+          This could not be refreshed just now, so it may be out of date.{' '}
+          <button type="button" className="ck-link" onClick={retry} disabled={query.isFetching}>
+            {query.isFetching ? 'Trying again' : 'Try again'}
+          </button>
+        </Notice>
+      )}
+      {children(data)}
+    </>
+  );
 }
 
 /** A person by name when Jira gave one, by a short id when it did not. The full id is in the tooltip. */
@@ -26,7 +49,7 @@ export function Person({ id, people }: { id: string; people: People }) {
   const name = people[id];
   return (
     <Tip text={`Account ${id}`}>
-      <span tabIndex={0} className={name === undefined ? 'ck-mono' : undefined}>
+      <span tabIndex={0} role="note" aria-label={`${name ?? shortId(id)}, account ${id}`} className={name === undefined ? 'ck-mono' : undefined}>
         {name ?? shortId(id)}
       </span>
     </Tip>
@@ -47,9 +70,24 @@ export function useNow(everyMs: number): number {
 
 const show = (value: unknown): string => (typeof value === 'string' ? value : JSON.stringify(value ?? null, null, 2));
 
-/** What the server said after an approve, reject or revert. */
+/**
+ * What the server said after an approve, reject or revert. It takes focus when it appears:
+ * the button that was pressed is often gone by then, and the result may be far from it.
+ */
 export function OutcomeNotice({ outcome }: { outcome: Outcome | null }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (outcome !== null) box.current?.focus();
+  }, [outcome]);
   if (outcome === null) return null;
+  return (
+    <div ref={box} tabIndex={-1} className="ck-outcome">
+      <OutcomeText outcome={outcome} />
+    </div>
+  );
+}
+
+function OutcomeText({ outcome }: { outcome: Outcome }) {
   if (outcome.code === 'TARGET_CHANGED') {
     return (
       <Notice tone="held" icon="alert">

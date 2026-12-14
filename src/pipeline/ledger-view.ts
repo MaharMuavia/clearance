@@ -4,7 +4,7 @@ import type { Json } from '../domain/ledger/canonical';
 import type { StoredEntry } from '../domain/ledger/chain';
 import { outcomeOf } from '../domain/ledger/outcome';
 import type { Outcome } from '../domain/ledger/outcome';
-import { REVERSIBLE, WRITE_TOOLS } from '../domain/tools/catalog';
+import { RESERVED_LABELS, REVERSIBLE, WRITE_TOOLS } from '../domain/tools/catalog';
 import type { Actor } from '../jira/gateway';
 import type { PipelineDeps } from './deps';
 import { loadRole } from './roles';
@@ -23,7 +23,7 @@ import { loadRole } from './roles';
 const SESSION: Actor = { kind: 'session' };
 
 /** The agent label on every call the sample scenario makes. The pages mark these "Sample". */
-export const SAMPLE_LABEL = 'Sample scenario';
+export const SAMPLE_LABEL = RESERVED_LABELS.sample;
 
 export type Scope = { kind: 'all' } | { kind: 'projects'; keys: string[] };
 export type Access = { ok: true; approver: boolean; admin: boolean; scope: Scope } | { ok: false; reason: string };
@@ -68,6 +68,7 @@ export interface EntryView {
   /** The rule's current name, or null when there was no rule or it has since been deleted. */
   rule: string | null;
   requestId: string | null;
+  /** Null for a reader who is not an approver: a hash of a few possible values can be guessed back. */
   payloadHash: string | null;
   refSeq: number | null;
   detail: { [key: string]: Json };
@@ -82,7 +83,7 @@ export interface EntryView {
 
 const reversible = (tool: string | null): boolean => WRITE_TOOLS.some((candidate) => candidate === tool && REVERSIBLE[candidate]);
 
-/** @param approver whether the reader may revert; nobody else is told what can be reverted. */
+/** @param approver whether the reader may revert; nobody else is told what can be reverted, or given payload hashes. */
 export async function entryViews(
   deps: Pick<PipelineDeps, 'snapshots'>,
   entries: readonly StoredEntry[],
@@ -112,7 +113,7 @@ export async function entryViews(
     ruleId: entry.ruleId,
     rule: entry.ruleId === null ? null : (names.get(entry.ruleId) ?? null),
     requestId: entry.requestId,
-    payloadHash: entry.payloadHash,
+    payloadHash: approver ? entry.payloadHash : null,
     refSeq: entry.refSeq,
     detail: entry.detail,
     outcome: outcomeOf(entry.event, entry.detail),

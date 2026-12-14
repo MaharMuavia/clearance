@@ -41,7 +41,7 @@ const effectiveStatus = (request: HoldRequest, now: number): RequestStatus => (i
 const reversible = (tool: string): boolean => WRITE_TOOLS.some((candidate) => candidate === tool && REVERSIBLE[candidate]);
 
 export type WhoAmI =
-  | { ok: true; accountId: string; isAdmin: boolean; isApprover: boolean; mode: string; fourEyes: boolean; approversGroup: string | null }
+  | { ok: true; accountId: string; isAdmin: boolean; isApprover: boolean; mode: string }
   | Refusal;
 
 export async function whoAmI(deps: PipelineDeps, caller: Caller | null): Promise<WhoAmI> {
@@ -54,9 +54,9 @@ export async function whoAmI(deps: PipelineDeps, caller: Caller | null): Promise
     accountId: caller.accountId,
     isAdmin: role.facts.isAdmin,
     isApprover: role.approver,
+    // The mode is shown to everyone, so nobody mistakes a monitored site for an enforced one.
+    // The other settings are for admins and are read through getSettings.
     mode: settings.mode,
-    fourEyes: settings.fourEyes,
-    approversGroup: settings.approversGroup,
   };
 }
 

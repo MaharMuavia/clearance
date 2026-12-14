@@ -51,8 +51,30 @@ const projectKey = z
   .transform((value) => value.trim().toUpperCase())
   .pipe(z.string().regex(/^[A-Z][A-Z0-9_]{1,19}$/, 'must look like PROJ'));
 
-/** Self-reported by the calling agent. Recorded as unverified; never used for any decision. */
-const agentLabel = trimmed.pipe(z.string().max(80, 'must be 80 characters or fewer')).optional();
+/**
+ * The names Clearance gives its own calls. The pages mark such entries "Sample", so an agent
+ * must not be able to claim one: the pipeline sets them itself and refuses them from a payload.
+ */
+export const RESERVED_LABELS = { sample: 'Sample scenario', bench: 'Test bench' } as const;
+
+/** Who is making the call: an agent through a tool, or one of Clearance's own pages. */
+export type Origin = 'agent' | keyof typeof RESERVED_LABELS;
+
+const isReserved = (label: string): boolean => Object.values(RESERVED_LABELS).some((reserved) => reserved.toLowerCase() === label.toLowerCase());
+
+/**
+ * Self-reported by the calling agent. Recorded as unverified; never used for any decision.
+ * It is shown to people and handed to the Auditor's model, so it is kept to one line of plain
+ * characters: no line breaks, quotes, brackets or markup.
+ */
+const agentLabel = trimmed
+  .pipe(
+    z
+      .string()
+      .max(80, 'must be 80 characters or fewer')
+      .regex(/^[\p{L}\p{N} ._\-/()+:@#]*$/u, 'may contain only letters, numbers, spaces and . _ - / ( ) + : @ #'),
+  )
+  .optional();
 
 const name = (max: number) => trimmed.pipe(z.string().min(1, 'must not be empty').max(max, `must be ${max} characters or fewer`));
 
@@ -139,15 +161,24 @@ function describe(error: z.ZodError): string {
     .join('; ');
 }
 
-export function parseToolCall(tool: WriteTool, payload: unknown): ParsedCall {
+export function parseToolCall(tool: WriteTool, payload: unknown, origin: Origin = 'agent'): ParsedCall {
   if (typeof payload !== 'object' || payload === null || Array.isArray(payload)) {
     return { ok: false, error: 'The inputs must be an object.' };
   }
-  const label = labelSchema.safeParse(payload);
-  if (!label.success) return { ok: false, error: describe(label.error) };
+  let agentLabel: string | null;
+  if (origin === 'agent') {
+    const label = labelSchema.safeParse(payload);
+    if (!label.success) return { ok: false, error: describe(label.error) };
+    if (label.data !== null && isReserved(label.data)) {
+      return { ok: false, error: `agentLabel: "${label.data}" is reserved for Clearance's own calls; use another name or leave it out` };
+    }
+    agentLabel = label.data;
+  } else {
+    agentLabel = RESERVED_LABELS[origin];
+  }
   const inputs = schemas[tool].safeParse(payload);
   if (!inputs.success) return { ok: false, error: describe(inputs.error) };
-  return { ok: true, call: { tool, inputs: inputs.data } as ToolCall, agentLabel: label.data };
+  return { ok: true, call: { tool, inputs: inputs.data } as ToolCall, agentLabel };
 }
 
 /** sha256(canonicalJSON({tool, inputs})). Identifies exactly what would be written, and where. */

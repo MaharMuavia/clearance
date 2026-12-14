@@ -1,6 +1,6 @@
 import { view } from '@forge/bridge';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
-import { Icon, LoadingState, NoPermission, TipProvider } from '../../ui-kit/src';
+import { EmptyState, Icon, LoadingState, TipProvider } from '../../ui-kit/src';
 import type { IconName } from '../../ui-kit/src';
 import { api } from './api';
 import type { Me } from './api';
@@ -114,7 +114,11 @@ function Page({ section, requestId, rule }: Place) {
   if (section === '/ledger') return <Ledger />;
   if (section === '/settings') return <Settings />;
   if (section === '/mine') return <Mine />;
-  return <NoPermission>There is no page at this address.</NoPermission>;
+  return (
+    <EmptyState title="There is no page at this address" action={<Link to="/" className="ck-button quiet">Go to the start</Link>}>
+      The link may be old, or mistyped.
+    </EmptyState>
+  );
 }
 
 function Shell() {
@@ -131,6 +135,11 @@ function Shell() {
           <div className="shell">
             <Rail nav={admin ? ADMIN_NAV : GLOBAL_NAV} me={who} admin={admin} current={place.section} />
             <main className="content">
+              {who.mode === 'monitor' && (
+                <p className="mode-line" role="note">
+                  <strong>Monitor mode.</strong> Verdicts are recorded but not enforced: every change an agent is allowed by Jira to make is made.
+                </p>
+              )}
               <Page {...place} />
             </main>
           </div>

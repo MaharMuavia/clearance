@@ -9,7 +9,7 @@ export function LoadingState({ label = 'Loading' }: { label?: string }) {
       <span />
       <span />
       <span />
-      <span className="ck-sr">{label}</span>
+      <span className="ck-skeleton-label">{label}…</span>
     </div>
   );
 }
@@ -24,7 +24,8 @@ export function EmptyState({ title, children, action }: { title: string; childre
   );
 }
 
-export function ErrorState({ title = 'This could not be loaded', reason, onRetry }: { title?: string; reason: string; onRetry?: () => void }) {
+/** @param busy a retry is under way: the button says so and cannot be pressed twice. */
+export function ErrorState({ title = 'This could not be loaded', reason, onRetry, busy = false }: { title?: string; reason: string; onRetry?: () => void; busy?: boolean }) {
   return (
     <div className="ck-state error" role="alert">
       <p className="ck-heading">
@@ -32,8 +33,8 @@ export function ErrorState({ title = 'This could not be loaded', reason, onRetry
       </p>
       <p>{reason}</p>
       {onRetry !== undefined && (
-        <button type="button" className="ck-button quiet" onClick={onRetry}>
-          <Icon name="refresh" /> Try again
+        <button type="button" className="ck-button quiet" onClick={onRetry} disabled={busy}>
+          <Icon name="refresh" /> {busy ? 'Trying again' : 'Try again'}
         </button>
       )}
     </div>

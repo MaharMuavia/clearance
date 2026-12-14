@@ -6,8 +6,9 @@ import type { Decision, LedgerBody } from '../domain/ledger/chain';
 import { applyRateCap, evaluatePolicy, rateWindowStart } from '../domain/policy/evaluate';
 import type { CappedEvaluation } from '../domain/policy/evaluate';
 import type { HoldRequest } from '../domain/requests/model';
-import { issueKeyOf, parseToolCall, payloadHash, payloadText, policyField, projectOf } from '../domain/tools/catalog';
-import type { ToolCall, WriteTool } from '../domain/tools/catalog';
+import { parseToolCall, payloadHash, payloadText, policyField } from '../domain/tools/catalog';
+
+import type { Origin, ToolCall, WriteTool } from '../domain/tools/catalog';
 import { execute, prepare } from '../jira/executor';
 import type { JsonObject, Prepared } from '../jira/executor';
 import type { Actor, Notification } from '../jira/gateway';
@@ -129,6 +130,14 @@ function holdNotification(group: string, request: HoldRequest): Notification {
   };
 }
 
+/**
+ * How many changes one person can have waiting for approval at once. Each hold is a row, an
+ * email to the approvers and, when the review board is on, a billed review, so an agent in a
+ * loop must not be able to make them without end. The next call is refused until some of the
+ * waiting ones are decided or run out of time.
+ */
+export const MAX_PENDING_HOLDS = 20;
+
 interface Run {
   deps: PipelineDeps;
   call: ToolCall;
@@ -138,7 +147,11 @@ interface Run {
   now: number;
 }
 
-function ledgerBody(run: Run, issue: string | null, fields: Partial<LedgerBody>): LedgerBody {
+/**
+ * @param target where the entry is filed. Always what Jira answered, never what the caller
+ * typed: the project decides who may read the entry.
+ */
+function ledgerBody(run: Run, target: { project: string | null; issue: string | null }, fields: Partial<LedgerBody>): LedgerBody {
   return {
     ts: run.now,
     event: 'decision',
@@ -146,7 +159,7 @@ function ledgerBody(run: Run, issue: string | null, fields: Partial<LedgerBody>)
     approver: null,
     agentLabel: run.agentLabel,
     tool: run.call.tool,
-    target: { project: projectOf(run.call), issue },
+    target,
     decision: null,
     enforced: true,
     ruleId: null,
@@ -179,7 +192,11 @@ async function decide(run: Run): Promise<ToolResult> {
   if (!loaded.ok) {
     if (loaded.kind === 'error') return { ...base, status: 'error', reason: loaded.reason, next: NEXT.error };
     const { entry } = await deps.ledger.append(
-      ledgerBody(run, issueKeyOf(call), { decision: 'refused', detail: { cause: loaded.cause } }),
+      ledgerBody(
+        run,
+        loaded.seen === null ? { project: null, issue: null } : { project: loaded.seen.projectKey, issue: loaded.seen.issueKey },
+        { decision: 'refused', detail: { cause: loaded.cause } },
+      ),
     );
     return {
       ...base,
@@ -191,6 +208,7 @@ async function decide(run: Run): Promise<ToolResult> {
     };
   }
   const prepared = loaded.prepared;
+  const at = (issue: string | null) => ({ project: prepared.projectKey, issue });
   const stored = await deps.policies.list();
   const ruleName = (id: string | null): string | null =>
     id === null ? null : (stored.find((item) => item.rule.id === id)?.rule.name ?? null);
@@ -212,7 +230,7 @@ async function decide(run: Run): Promise<ToolResult> {
     }
     if (pending !== null && (await deps.requests.transition(pending.id, 'pending', 'expired', { decidedAt: now }))) {
       const { entry } = await deps.ledger.append(
-        ledgerBody(run, pending.issueKey, { event: 'expiry', actor: 'system', agentLabel: null, requestId: pending.id }),
+        ledgerBody(run, at(pending.issueKey), { event: 'expiry', actor: 'system', agentLabel: null, requestId: pending.id }),
       );
       seqs.push(entry.seq);
     }
@@ -269,13 +287,28 @@ async function decide(run: Run): Promise<ToolResult> {
 
   // 8. Refused.
   if (verdict.decision === 'refused' && enforcing) {
-    const { entry } = await deps.ledger.append(ledgerBody(run, prepared.issueKey, { decision: 'refused', ruleId: verdict.ruleId, detail }));
+    const { entry } = await deps.ledger.append(ledgerBody(run, at(prepared.issueKey), { decision: 'refused', ruleId: verdict.ruleId, detail }));
     return { ...base, ...outcome, status: 'refused', reason: verdict.reason, next: NEXT.refused, ledger: [...seqs, entry.seq] };
   }
 
   // 9. Held. The request is stored first; if the ledger then cannot record it, the request
   //    is closed again, so nothing can be approved that the ledger does not know about.
   if (verdict.decision === 'held' && enforcing) {
+    const waiting = (await deps.requests.listByRequester(caller.accountId, 50)).filter((item) => item.status === 'pending' && item.expiresAt > now);
+    if (waiting.length >= MAX_PENDING_HOLDS) {
+      const { entry } = await deps.ledger.append(
+        ledgerBody(run, at(prepared.issueKey), { decision: 'refused', ruleId: verdict.ruleId, detail: { ...detail, cause: 'too-many-pending' } }),
+      );
+      return {
+        ...base,
+        ...outcome,
+        decision: 'refused',
+        status: 'refused',
+        reason: `You already have ${MAX_PENDING_HOLDS} changes waiting for approval. This one was not added. Ask again once some of them have been decided.`,
+        next: NEXT.refused,
+        ledger: [...seqs, entry.seq],
+      };
+    }
     const request: HoldRequest = {
       id: deps.newId(),
       status: 'pending',
@@ -301,7 +334,7 @@ async function decide(run: Run): Promise<ToolResult> {
     await deps.requests.insert(request);
     try {
       const { entry } = await deps.ledger.append(
-        ledgerBody(run, prepared.issueKey, { decision: 'held', ruleId: verdict.ruleId, requestId: request.id, detail }),
+        ledgerBody(run, at(prepared.issueKey), { decision: 'held', ruleId: verdict.ruleId, requestId: request.id, detail }),
       );
       seqs.push(entry.seq);
     } catch (error) {
@@ -334,7 +367,7 @@ async function decide(run: Run): Promise<ToolResult> {
 
   // 7. Cleared, or monitor mode. The decision is recorded before anything is written.
   const decision = await deps.ledger.append(
-    ledgerBody(run, prepared.issueKey, { decision: verdict.decision, enforced, ruleId: verdict.ruleId, detail }),
+    ledgerBody(run, at(prepared.issueKey), { decision: verdict.decision, enforced, ruleId: verdict.ruleId, detail }),
   );
   seqs.push(decision.entry.seq);
   const reason = enforced
@@ -346,7 +379,7 @@ async function decide(run: Run): Promise<ToolResult> {
     // Jira's own message goes back to the caller but is never stored: it can quote content.
     const failure = await deps.ledger
       .append(
-        ledgerBody(run, prepared.issueKey, {
+        ledgerBody(run, at(prepared.issueKey), {
           event: 'execution',
           enforced,
           refSeq: decision.entry.seq,
@@ -362,7 +395,7 @@ async function decide(run: Run): Promise<ToolResult> {
   let recorded = true;
   try {
     const { entry } = await deps.ledger.append(
-      ledgerBody(run, issueKey, { event: 'execution', enforced, refSeq: decision.entry.seq, detail: executionDetail(written.result) }),
+      ledgerBody(run, at(issueKey), { event: 'execution', enforced, refSeq: decision.entry.seq, detail: executionDetail(written.result) }),
     );
     seqs.push(entry.seq);
     if (issueKey !== null) {
@@ -393,9 +426,16 @@ async function decide(run: Run): Promise<ToolResult> {
   };
 }
 
-export async function runWriteTool(deps: PipelineDeps, tool: WriteTool, payload: unknown, caller: Caller | null): Promise<ToolResult> {
+/** @param origin 'agent' for every tool call. Clearance's own pages name themselves here, never in the payload. */
+export async function runWriteTool(
+  deps: PipelineDeps,
+  tool: WriteTool,
+  payload: unknown,
+  caller: Caller | null,
+  origin: Origin = 'agent',
+): Promise<ToolResult> {
   // 1. Inputs come from a language model. Identity comes only from the invocation context.
-  const parsed = parseToolCall(tool, payload);
+  const parsed = parseToolCall(tool, payload, origin);
   if (!parsed.ok) {
     return { ...base, status: 'refused', reason: `Invalid input. ${parsed.error}`, next: NEXT.fixInput };
   }

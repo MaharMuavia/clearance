@@ -1,4 +1,3 @@
-import * as Tabs from '@radix-ui/react-tabs';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 
@@ -43,15 +42,20 @@ export function Segmented<T extends string>({
   label: string;
 }) {
   return (
-    <Tabs.Root value={value} onValueChange={(next) => onChange(next as T)}>
-      <Tabs.List className="ck-tabs" aria-label={label}>
-        {options.map((option) => (
-          <Tabs.Trigger key={option.value} value={option.value} className="ck-tab">
-            {option.label}
-          </Tabs.Trigger>
-        ))}
-      </Tabs.List>
-    </Tabs.Root>
+    <div className="ck-tabs" role="group" aria-label={label}>
+      {options.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          className="ck-tab"
+          aria-pressed={option.value === value}
+          data-state={option.value === value ? 'active' : 'inactive'}
+          onClick={() => onChange(option.value)}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
   );
 }
 

@@ -34,7 +34,16 @@ export function VerdictBars({ series }: { series: readonly DayCounts[] }) {
   const step = (W - left) / Math.max(1, series.length);
   const bar = Math.min(40, step * 0.56);
   const y = (value: number): number => top + plot - (value / max) * plot;
-  const summary = series.map((day, index) => `${weekday(day.day)}: ${totals[index] ?? 0}`).join(', ');
+  // The bars are told apart by colour, so the same split is given in words.
+  const summary = series
+    .map((day, index) => {
+      const total = totals[index] ?? 0;
+      if (total === 0) return `${weekday(day.day)}: none`;
+      const parts = [`${day.cleared} cleared`, `${day.held} held`, `${day.refused} refused`];
+      if (day.notEnforced > 0) parts.push(`${day.notEnforced} not enforced`);
+      return `${weekday(day.day)}: ${total} (${parts.join(', ')})`;
+    })
+    .join('; ');
 
   return (
     <figure className="ck-stack sm">

@@ -120,7 +120,16 @@ function List() {
   const client = useQueryClient();
   const now = useNow(30_000);
   const list = useQuery({ queryKey: POLICIES, queryFn: api.listPolicies });
-  const save = useMutation({ mutationFn: (rule: Rule) => api.savePolicy(rule), onSettled: () => client.invalidateQueries({ queryKey: POLICIES }) });
+  // A change that was not saved must not stay in its row's box as if it had been: the rows
+  // are rebuilt from what is stored each time a save fails.
+  const [failures, setFailures] = useState(0);
+  const save = useMutation({
+    mutationFn: (rule: Rule) => api.savePolicy(rule),
+    onSettled: (data, error) => {
+      if (error !== null || data?.ok !== true) setFailures((n) => n + 1);
+      return client.invalidateQueries({ queryKey: POLICIES });
+    },
+  });
 
   return (
     <div className="ck-stack lg">
@@ -143,6 +152,9 @@ function List() {
           The change did not reach Clearance. The list below shows what is stored.
         </Notice>
       )}
+      <p className="ck-sr" role="status">
+        {save.isPending ? 'Saving the rule.' : save.data?.ok === true ? 'Saved. The change is in the ledger.' : ''}
+      </p>
       <Loaded query={list} loading="Loading the rules">
         {(data) =>
           data.rules.length === 0 ? (
@@ -161,7 +173,7 @@ function List() {
               <div className="ck-sheet flush">
                 <Table caption="Rules in evaluation order" head={[{ label: 'Priority' }, { label: 'Rule' }, { label: 'Effect' }, { label: 'Enabled' }, { label: 'Last matched' }, { label: 'Changed' }]}>
                   {data.rules.map((stored) => (
-                    <Row key={`${stored.rule.id}:${stored.rule.priority}`} stored={stored} people={data.people} now={now} busy={save.isPending} onSave={(rule) => save.mutate(rule)} />
+                    <Row key={`${stored.rule.id}:${stored.rule.priority}:${failures}`} stored={stored} people={data.people} now={now} busy={save.isPending} onSave={(rule) => save.mutate(rule)} />
                   ))}
                 </Table>
               </div>
@@ -334,6 +346,11 @@ function TestRule({ rule, blocked }: { rule: RuleDraft; blocked: string | null }
   const [call, setCall] = useState(emptyCall());
   const test = useMutation({ mutationFn: () => api.dryRun(cleanCall(call), rule) });
   const result = test.data;
+  // A result belongs to the rule and the call it was run with. Once either changes it is
+  // marked as old, not left looking current.
+  const [tested, setTested] = useState<string | null>(null);
+  const current = JSON.stringify([rule, cleanCall(call)]);
+  const old = result !== undefined && tested !== null && tested !== current;
   return (
     <section className="ck-sheet ck-stack" aria-labelledby="test-title">
       <div className="ck-section-head">
@@ -346,7 +363,13 @@ function TestRule({ rule, blocked }: { rule: RuleDraft; blocked: string | null }
         <div className="ck-stack">
           <CallComposer value={call} onChange={setCall} />
           <div>
-            <Button disabled={blocked !== null || !callReady(call) || test.isPending} onClick={() => test.mutate()}>
+            <Button
+              disabled={blocked !== null || !callReady(call) || test.isPending}
+              onClick={() => {
+                setTested(current);
+                test.mutate();
+              }}
+            >
               <Icon name="flask" /> Test against this call
             </Button>
           </div>
@@ -354,6 +377,7 @@ function TestRule({ rule, blocked }: { rule: RuleDraft; blocked: string | null }
         </div>
         <div className="ck-stack" aria-live="polite">
           {test.isPending && <p className="ck-muted">Testing{'\u{2026}'}</p>}
+          {old && !test.isPending && <Notice icon="info">This result is for the rule and the call as they were before your last change. Test again to see the new one.</Notice>}
           {test.isError && <ErrorState title="The test did not complete" reason="The request did not reach Clearance." onRetry={() => test.mutate()} />}
           {result === undefined && !test.isPending && !test.isError && <p className="ck-muted">Fill in a call an agent might make, and see whether this rule would decide it.</p>}
           {result !== undefined && !test.isPending && !result.ok && (
@@ -543,12 +567,15 @@ function Editor({ stored, nextPriority }: { stored: StoredRule | null; nextPrior
         </div>
         {stored !== null &&
           (confirming ? (
-            <div className="ck-row">
-              <span className="ck-small">Delete this rule? The deletion is recorded in the ledger.</span>
+            <div className="ck-row" role="group" aria-label="Delete this rule?">
+              <span className="ck-small" role="status">
+                Delete this rule? The deletion is recorded in the ledger.
+              </span>
               <Button variant="danger" disabled={remove.isPending} onClick={() => remove.mutate()}>
                 <Icon name="trash" /> Delete
               </Button>
-              <Button variant="quiet" onClick={() => setConfirming(false)}>
+              {/* Focus lands on the safe answer; the button that opened this row is gone. */}
+              <Button variant="quiet" autoFocus onClick={() => setConfirming(false)}>
                 Keep it
               </Button>
             </div>

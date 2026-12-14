@@ -52,11 +52,12 @@ export async function getIssueActivity(deps: PipelineDeps, _payload: unknown, ca
 
   const now = deps.now();
   const [requests, rules, rows] = await Promise.all([
-    deps.requests.listByIssue(issueKey, PENDING_LIMIT),
+    // The newest requests about the issue in any status; the waiting ones are picked from them.
+    deps.requests.listByIssue(issueKey, 50),
     deps.policies.list(),
     deps.ledger.query({ project: issue.data.projectKey, issue: issueKey }, ENTRY_LIMIT),
   ]);
-  const waiting = requests.filter((request) => request.status === 'pending' && request.expiresAt > now);
+  const waiting = requests.filter((request) => request.status === 'pending' && request.expiresAt > now).slice(0, PENDING_LIMIT);
   const pending = await Promise.all(
     waiting.map(async (request) => {
       const maySee = role.approver || request.requester === caller.accountId;

@@ -39,13 +39,18 @@ describe('the caller of a resolver', () => {
 describe('whoAmI', () => {
   it('reports the role and the settings the screen needs', async () => {
     admin(true);
-    expect(await whoAmI(w.deps, BOB)).toMatchObject({ ok: true, accountId: 'acc-bob', isAdmin: true, isApprover: true, mode: 'enforce', fourEyes: true });
+    expect(await whoAmI(w.deps, BOB)).toMatchObject({ ok: true, accountId: 'acc-bob', isAdmin: true, isApprover: true, mode: 'enforce' });
     admin(false);
     expect(await whoAmI(w.deps, BOB)).toMatchObject({ ok: true, isAdmin: false, isApprover: false });
   });
 
   it('refuses an unidentified caller', async () => {
     expect(await whoAmI(w.deps, null)).toMatchObject({ ok: false });
+  });
+
+  it('says nothing about the settings beyond the mode', async () => {
+    const me = await whoAmI(w.deps, BOB);
+    expect(Object.keys(me).sort()).toEqual(['accountId', 'isAdmin', 'isApprover', 'mode', 'ok']);
   });
 });
 

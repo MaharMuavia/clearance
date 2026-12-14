@@ -32,6 +32,7 @@ function define(
     const started = Date.now();
     let result: Outcome;
     try {
+      await liveDeps.ready();
       result = await run(liveDeps, payload, resolverCaller(context), context);
     } catch (error) {
       const code = error instanceof Error ? error.name : 'UNKNOWN_ERROR';

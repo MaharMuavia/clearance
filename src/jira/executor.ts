@@ -46,8 +46,24 @@ export interface Prepared {
 }
 
 export type PrepareFailure =
-  | { ok: false; kind: 'refused'; cause: 'not-found' | 'no-permission' | 'not-possible'; reason: string }
+  | {
+      ok: false;
+      kind: 'refused';
+      cause: 'not-found' | 'no-permission' | 'not-possible';
+      reason: string;
+      /**
+       * The target as Jira named it, once Jira has shown that the caller can see it. Null when
+       * the caller was never shown to see it: such a call is recorded under no project, so that
+       * naming a project is not a way to write into that project's ledger.
+       */
+      seen: Seen | null;
+    }
   | { ok: false; kind: 'error'; reason: string };
+
+export interface Seen {
+  projectKey: string;
+  issueKey: string | null;
+}
 
 export type PrepareResult = { ok: true; prepared: Prepared } | PrepareFailure;
 
@@ -60,11 +76,12 @@ export const COMMENT_SCAN_LIMIT = 20;
 
 type Failed = Extract<JiraResult<unknown>, { ok: false }>;
 
-const refused = (cause: 'not-found' | 'no-permission' | 'not-possible', reason: string): PrepareFailure => ({
+const refused = (cause: 'not-found' | 'no-permission' | 'not-possible', reason: string, seen: Seen | null = null): PrepareFailure => ({
   ok: false,
   kind: 'refused',
   cause,
   reason,
+  seen,
 });
 const errored = (what: string, failure: Failed): PrepareFailure => ({
   ok: false,
@@ -138,8 +155,9 @@ async function prepareCreate(
     return errored(`check your permissions in ${projectKey}`, permissions);
   }
   if (permissions.data.BROWSE_PROJECTS !== true) return missing;
+  const seen: Seen = { projectKey, issueKey: null };
   if (permissions.data.CREATE_ISSUES !== true) {
-    return refused('no-permission', `You do not have permission to create issues in ${projectKey}.`);
+    return refused('no-permission', `You do not have permission to create issues in ${projectKey}.`, seen);
   }
 
   const types = await jira.issueTypes(actor, projectKey);
@@ -152,6 +170,7 @@ async function prepareCreate(
     return refused(
       'not-possible',
       `Project ${projectKey} has no issue type "${issueType}". Available: ${types.data.join(', ') || 'none'}.`,
+      seen,
     );
   }
 
@@ -184,13 +203,19 @@ export async function prepare(jira: JiraGateway, actor: Actor, call: ToolCall): 
     return errored(`load ${issueKey}`, read);
   }
   const issue = read.data;
+  const seen: Seen = { projectKey: issue.projectKey, issueKey: issue.key };
+  // Jira answers an old key of a moved issue with the issue as it is now. Writing through
+  // the old key would file the change under a project the issue has left.
+  if (issue.key !== issueKey) {
+    return refused('not-possible', `${issueKey} has been moved and is now ${issue.key}. Use the current key.`, seen);
+  }
 
   const needed = requiredPermissions(call);
   const permissions = await jira.issuePermissions(actor, issueKey, needed);
   if (!permissions.ok) return errored(`check your permissions on ${issueKey}`, permissions);
   const lacking = needed.filter((permission) => permissions.data[permission] !== true);
   if (lacking.length > 0) {
-    return refused('no-permission', `You do not have permission to do this on ${issueKey} (missing ${lacking.join(', ')}).`);
+    return refused('no-permission', `You do not have permission to do this on ${issueKey} (missing ${lacking.join(', ')}).`, seen);
   }
 
   let targetStatus: string | null = null;
@@ -210,7 +235,7 @@ export async function prepare(jira: JiraGateway, actor: Actor, call: ToolCall): 
       break;
     case 'transition-issue': {
       if (sameName(issue.status.name, call.inputs.targetStatus)) {
-        return refused('not-possible', `${issueKey} is already in status "${issue.status.name}".`);
+        return refused('not-possible', `${issueKey} is already in status "${issue.status.name}".`, seen);
       }
       const options = await jira.transitions(actor, issueKey);
       if (!options.ok) return errored(`list the transitions of ${issueKey}`, options);
@@ -220,6 +245,7 @@ export async function prepare(jira: JiraGateway, actor: Actor, call: ToolCall): 
         return refused(
           'not-possible',
           `${issueKey} cannot move from "${issue.status.name}" to "${call.inputs.targetStatus}". Statuses available from here: ${offered}.`,
+          seen,
         );
       }
       targetStatus = option.toStatus;

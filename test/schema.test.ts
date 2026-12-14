@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LEDGER_COLUMNS } from '../src/db/ledger-row';
-import { MIGRATIONS, ledgerTableDdl } from '../src/db/schema';
+import { MIGRATIONS, NEWEST_TABLE, ledgerTableDdl } from '../src/db/schema';
 import { isDuplicateKey, limitClause } from '../src/db/sql';
 
 describe('migrations', () => {
@@ -65,5 +65,11 @@ describe('isDuplicateKey', () => {
     expect(isDuplicateKey(new Error('network'))).toBe(false);
     expect(isDuplicateKey(null)).toBe(false);
     expect(isDuplicateKey('Duplicate entry')).toBe(false);
+  });
+});
+
+describe('the table the schema guard reads', () => {
+  it('is the one the newest migration creates', () => {
+    expect(MIGRATIONS.at(-1)?.statement).toContain(`CREATE TABLE IF NOT EXISTS ${NEWEST_TABLE} (`);
   });
 });

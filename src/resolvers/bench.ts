@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { WRITE_TOOLS } from '../domain/tools/catalog';
+import { RESERVED_LABELS, WRITE_TOOLS } from '../domain/tools/catalog';
 import type { Caller, PipelineDeps } from '../pipeline/deps';
 import { dryRun } from '../pipeline/dry-run';
 import type { DryRun } from '../pipeline/dry-run';
@@ -15,7 +15,7 @@ import type { Refusal } from './views';
  */
 
 /** The agent label on every live run from the bench. Shown as self-reported, like any label. */
-export const BENCH_LABEL = 'Test bench';
+export const BENCH_LABEL = RESERVED_LABELS.bench;
 
 const callSchema = z
   .object({
@@ -43,6 +43,6 @@ export async function liveRunCall(deps: PipelineDeps, payload: unknown, caller: 
   if (refused !== null || caller === null) return refused ?? UNIDENTIFIED;
   const parsed = callSchema.omit({ draft: true }).strict().safeParse(payload);
   if (!parsed.success) return NOT_A_CALL;
-  const result = await runWriteTool(deps, parsed.data.tool, { ...parsed.data.inputs, agentLabel: BENCH_LABEL }, caller);
+  const result = await runWriteTool(deps, parsed.data.tool, parsed.data.inputs, caller, 'bench');
   return { ok: true, code: 'RAN', result };
 }

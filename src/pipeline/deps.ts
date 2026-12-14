@@ -29,6 +29,8 @@ export interface PipelineDeps {
   /** Epoch milliseconds. */
   now(): number;
   newId(): string;
+  /** Resolves once the tables exist, creating them if the install trigger has not yet. */
+  ready(): Promise<void>;
 }
 
 /** The user an invocation runs for. Always taken from the Forge context, never from inputs. */

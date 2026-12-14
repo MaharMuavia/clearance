@@ -233,7 +233,13 @@ function Integrity({ meta }: { meta: LedgerMeta }) {
           aria-label="Choose a checkpoint file"
           onChange={(event) => {
             const file = event.target.files?.[0];
-            if (file !== undefined) void file.text().then((content) => setText(content.slice(0, 2000)));
+            // A checkpoint is three short fields; anything long is not one, and is cut off.
+            if (file !== undefined) {
+              void file.text().then(
+                (content) => setText(content.slice(0, 2000)),
+                () => setText(''),
+              );
+            }
           }}
         />
         <Button disabled={text.trim() === '' || compare.isPending} onClick={check}>
@@ -327,7 +333,11 @@ function Export({ filters, scope }: { filters: LedgerFilters; scope: LedgerMeta[
         <Button disabled={gather.isPending} onClick={() => gather.mutate()}>
           <Icon name="download" /> {gather.isPending ? 'Gathering entries\u{2026}' : 'Export'}
         </Button>
-        {gather.isError && <span className="ck-small v-refused urgent">The export could not be gathered: {gather.error.message}</span>}
+        {gather.isError && (
+          <span className="ck-small v-refused urgent" role="alert">
+            The export could not be gathered: {gather.error.message}
+          </span>
+        )}
       </div>
     );
   }
@@ -336,7 +346,9 @@ function Export({ filters, scope }: { filters: LedgerFilters; scope: LedgerMeta[
       <span className="ck-small">
         {plural(data.entries.length, 'entry', 'entries')} ready{data.truncated ? ` (the newest ${EXPORT_LIMIT}; narrow the filters to export the rest)` : ''}.
       </span>
+      {/* The Export button these replace had focus; it moves to the first of them. */}
       <Button
+        autoFocus
         onClick={() =>
           saveFile(
             `clearance-ledger-${stamp}.json`,
@@ -445,8 +457,8 @@ function Entries({ meta }: { meta: LedgerMeta }) {
           <p className="ck-muted" role="status">
             Loading entries{'\u{2026}'}
           </p>
-        ) : list.isError ? (
-          <ErrorState reason="The ledger could not be read." onRetry={() => void list.refetch()} />
+        ) : list.isError && entries.length === 0 ? (
+          <ErrorState reason="The ledger could not be read." onRetry={() => void list.refetch()} busy={list.isFetching} />
         ) : refused !== undefined && !refused.ok ? (
           <ErrorState reason={refused.reason} onRetry={() => void list.refetch()} />
         ) : entries.length === 0 ? (
@@ -474,9 +486,14 @@ function Entries({ meta }: { meta: LedgerMeta }) {
               }}
             />
             <div className="ck-row between">
-              <span className="ck-small ck-muted">
+              <span className="ck-small ck-muted" role="status">
                 {plural(entries.length, 'entry', 'entries')} shown, newest first{list.hasNextPage ? '' : '. That is all of them'}.
               </span>
+              {list.isError && (
+                <span className="ck-small v-refused urgent" role="alert">
+                  More entries could not be loaded. The ones above are still good.
+                </span>
+              )}
               {list.hasNextPage && (
                 <Button disabled={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>
                   {list.isFetchingNextPage ? 'Loading\u{2026}' : 'Load older entries'}
