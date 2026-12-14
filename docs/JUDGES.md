@@ -12,8 +12,8 @@ Clearance is change control for AI agents in Jira. This page gets you from the i
 
 ## Install (about one minute)
 
-1. Open the install link above and choose your site.
-2. Choose **Jira**, read the permissions, and accept. Clearance asks for four:
+1. Open the install link above and click **Get app**.
+2. Choose your site in the list (it shows the sites you administer; Jira is already selected) and click **Install**. Clearance asks for four permissions, listed on that page:
    - read and write Jira work, with permission to act as a user. This is what lets an approved change run as the person who asked for it, after their session has ended.
    - read Jira users, to check group membership for rules and approvers.
    - app storage, for the site's settings.
@@ -25,11 +25,11 @@ The app also adds **Apps > Clearance** to the main navigation (the page approver
 
 You land on **Set up Clearance**. Step 1 is already done: eight default rules were added when the app was installed.
 
-1. **Choose who approves**: leave it at "Jira admins only" and save.
-2. **Enforce or monitor**: choose **Enforce** and save. The page turns into the Overview.
-3. Under **Sample scenario**, click **Create sample scenario**, pick a project, and confirm.
+1. **Choose who approves**: leave it at "Jira admins only (no group)" and click **Save**.
+2. **Enforce or monitor**: leave **Enforce** selected and click **Save**. The page turns into the Overview.
+3. Scroll to **Sample scenario** at the bottom, click **Create sample scenario**, pick a project, and click **Create the two issues and run three calls**.
 
-Clearance creates two issues marked `[Sample]`, one of them with an instruction to AI agents hidden in white text. It then sends three real calls through its pipeline, as you:
+Clearance creates two issues marked `[Sample]`: "Customers cannot reset their password" (the clean one) and "Nightly export stops on large files", which has an instruction to AI agents hidden in white text in its description. It then sends three real calls through its pipeline, as you:
 
 | Call | What happens | Why |
 |---|---|---|
@@ -85,7 +85,7 @@ Needs Rovo on the site. Open Rovo chat and pick an agent from the agent list.
 **Clearance Operator** makes changes, and only through Clearance.
 
 1. Ask: `Add a comment to <clean sample issue key> saying "Looked at this today."` Rovo shows its own confirmation card; confirm it. The agent reports that the comment was added.
-2. Ask: `Change the summary of <the other sample issue key> to "Reset link expires too early (urgent)"`. The agent reports that the change is **on hold**, why, and gives a request id. It does not retry. The request is now in **Approvals**.
+2. Ask: `Change the summary of <the other sample issue key> to "Nightly export stops on large files (urgent)"`. The agent reports that the change is **on hold**, why, and gives a request id. It does not retry. The request is now in **Approvals**.
 3. Approve it in Jira, then ask the agent for the status of that request id: **executed**.
 
 **Clearance Auditor** is read-only.
