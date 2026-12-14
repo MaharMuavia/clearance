@@ -30,6 +30,7 @@ Clearance governs its own tools. It does not see writes made through other conne
 | [docs/VERIFIED.md](docs/VERIFIED.md) | Every platform fact checked against the live docs, and every live test with its result, including what was not verified |
 | [docs/DEVPOST.md](docs/DEVPOST.md) | The submission text |
 | [docs/VIDEO.md](docs/VIDEO.md) | The demo video script |
+| [docs/PRIVACY.md](docs/PRIVACY.md) | What the app stores, where, and for how long |
 
 ## Repository layout
 

@@ -103,6 +103,6 @@ The same tools are served at the app's MCP endpoint, shown with a copy button un
 - **The review board is off by default.** When on, each held change is read by Forge-hosted AI models with no tools, and their brief is shown to the approver as advice. Forge bills every token to the app's developer, which is why an admin has to switch it on (**Settings > Review board**). Nothing the board says can approve, reject or change anything.
 - **Email to approvers** goes through Jira and needs an approvers group and outgoing mail switched on for the site. A hold never depends on it.
 - **The agent's name on an entry is self-reported** and shown that way. Forge does not tell an app which AI client is calling.
-- **Cleaning up:** the sample issues carry the label `clearance-sample`. Uninstalling the app removes its data.
+- **Cleaning up:** the sample issues carry the label `clearance-sample`. Uninstalling the app removes its data from the site (Atlassian keeps a recoverable copy of Forge-hosted storage for 28 days, then destroys it).
 
 How it is built: [ARCHITECTURE.md](ARCHITECTURE.md). What was verified, and what was not: [VERIFIED.md](VERIFIED.md).
