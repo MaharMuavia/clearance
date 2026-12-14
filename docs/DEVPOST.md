@@ -4,7 +4,7 @@ Copy each section into the matching Devpost field.
 
 > **Before submitting (for the developer, not part of the submission)**
 >
-> 1. Put the install link in the "Try it out" field and in `docs/JUDGES.md`.
+> 1. Put the install link in the "Try it out" field. It is already in `docs/JUDGES.md`.
 > 2. Put the video link in the video field.
 > 3. The paragraph marked **[REVIEW BOARD STATUS]** below is written for the state on 14 Dec 2026: the review board has been built and unit-tested but has not been run against the live models, because that costs money. If you run it before submitting, replace that paragraph with the measured cost per brief from `docs/VERIFIED.md`.
 > 4. Take the screenshots listed at the end.
