@@ -127,93 +127,97 @@ each one chained to the one before by its
 hash.
 
 29
-00:02:18,900 --> 00:02:25,400
-And a change an agent made can be reverted
-with one click, which is itself recorded.
+00:02:18,900 --> 00:02:25,000
+And a comment, label or field an agent
+changed can be reverted with one click,
 
 30
+00:02:25,100 --> 00:02:27,667
+which is itself recorded.
+
+31
 00:02:30,300 --> 00:02:36,267
 Verify walks the whole chain and finds any
 entry that was edited or removed.
 
-31
+32
 00:02:36,367 --> 00:02:42,533
 A checkpoint kept outside the app is what
 detects a rewrite of the whole chain.
 
-32
+33
 00:02:42,633 --> 00:02:45,400
 The app says which is which.
 
-33
+34
 00:02:50,300 --> 00:02:52,533
 The rules are yours.
 
-34
+35
 00:02:52,633 --> 00:02:58,600
 Write one, test it against a call before
 saving, and the next call obeys it.
 
-35
+36
 00:02:58,700 --> 00:03:03,467
 The test bench sends real calls through
 the same pipeline,
 
-36
+37
 00:03:03,567 --> 00:03:07,867
 so you can check your policy without any
 AI client.
 
-37
+38
 00:03:15,300 --> 00:03:21,000
 On every issue, a panel shows what agents
 did there and what is waiting.
 
-38
+39
 00:03:25,300 --> 00:03:30,800
 And a read-only agent answers audit
 questions from the ledger itself.
 
-39
+40
 00:03:45,300 --> 00:03:47,267
 It is all Forge.
 
-40
+41
 00:03:47,367 --> 00:03:51,400
 The tools are exposed with the Rovo MCP
 module,
 
-41
+42
 00:03:51,500 --> 00:03:57,400
 so the same tools work in Rovo and in an
 outside AI client that speaks MCP,
 
-42
+43
 00:03:57,500 --> 00:04:01,467
 each call running as the person who signed
 in.
 
-43
+44
 00:04:01,567 --> 00:04:07,267
 Storage is Forge SQL, and the app has no
 external network access at all.
 
-44
+45
 00:04:10,300 --> 00:04:15,267
 One thing Clearance does not claim: it
 governs its own tools,
 
-45
+46
 00:04:15,367 --> 00:04:21,067
 not every way into Jira, and the app says
 exactly what can go around it.
 
-46
+47
 00:04:21,167 --> 00:04:25,933
 For the agents you connect to it, every
 change has a rule,
 
-47
+48
 00:04:26,033 --> 00:04:29,800
 a reviewer when it needs one, and a
 record.

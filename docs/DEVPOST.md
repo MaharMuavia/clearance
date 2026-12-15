@@ -6,7 +6,8 @@ Copy each section into the matching Devpost field.
 >
 > 1. Put the install link in the "Try it out" field. It is already in `docs/JUDGES.md`.
 > 2. Put the video link in the video field.
-> 3. Take the screenshots listed at the end.
+> 3. Take the screenshots listed at the end, in the exact states given in `docs/process/SUBMISSION-CHECKLIST.md`.
+> 4. Follow the rest of that checklist, then delete this block.
 
 ## Name
 
@@ -14,7 +15,7 @@ Clearance
 
 ## Tagline
 
-Change control for AI agents in Jira: every agent write is checked by rules, held for a person when it should be, logged in a tamper-evident ledger, and revertible.
+Change control for AI agents in Jira: every write through its tools is checked by rules, held for a person when it should be, and logged in a tamper-evident ledger.
 
 ## Tracks
 
@@ -37,7 +38,7 @@ Clearance gives agents a set of Jira write tools and puts every call through cha
 - **Five governed tools**: add a comment, add a label, update a field, move an issue, create an issue. They work from Rovo agents and from outside AI clients.
 - **Inspects both directions.** Deterministic detectors read the issue the agent is acting on (hidden text, instructions addressed to an AI, encoded blobs) and the content it wants to write (secrets, hidden text, planted instructions, links that carry data).
 - **Rules decide**: cleared, refused or held. Rules are ordered, editable, testable before saving, and can carry rate caps. A tainted payload is refused. A tainted target is held, because the change itself may be fine.
-- **Approval executes.** A person approves in Jira and the change is written at once, as the person who asked for it, even if the agent stopped running hours ago. The approval is bound to the exact payload and to the state of the issue the approver saw; if the issue changed, they review again.
+- **Approval executes.** A person approves in Jira and the change is written at once, as the person who asked for it, even after the agent has stopped and that person has signed out. The approval is bound to the exact payload and to the state of the issue the approver saw; if the issue changed, they review again.
 - **A hash-chained, append-only ledger** records every decision, approval, execution, revert, rule change and settings change. It never stores issue content. The app verifies the chain, and gives out checkpoints to keep elsewhere.
 - **One-click revert** for comments, labels and field updates, refused if someone has changed the value since.
 - **A read-only Auditor agent** answers questions such as "what did agents change in this project this week?" from ledger entries.

@@ -1,0 +1,80 @@
+# Submission checklist
+
+Codegeist 2026 closes **Tuesday 22 December 2026, 12:00 pm Pacific Time**. The plan is to submit on **21 December**. After the deadline nothing in the submission can be changed.
+
+**Owner**: **You** is the developer. **Claude** is the coding assistant. **Status** was last updated 15 Dec 2026.
+
+## Devpost fields
+
+The text for every field is in [../DEVPOST.md](../DEVPOST.md). Copy it section by section.
+
+| Field | Value or source | Owner | Status |
+|---|---|---|---|
+| Name | Clearance | You | Text ready |
+| Tagline | DEVPOST.md, Tagline | You | Text ready |
+| Category | Apps for Software Teams | You | To do |
+| Bonus prizes | Best app with Atlassian MCP, and Best Agents (Rovo/Assignable agents). The rules allow more than one to be selected, and only one can be won. | You | To do |
+| Bonus write-ups | DEVPOST.md, "Bonus: Best app with Atlassian MCP" and "Bonus: Best Agents (Rovo)" | You | Text ready |
+| Inspiration, What it does, How I built it, Challenges, Accomplishments, What I learned, What's next | DEVPOST.md, sections of the same names | You | Text ready |
+| How the project meets the main technology requirement | DEVPOST.md, "How the Forge requirement is met" | You | Text ready |
+| "Built with" tags, if the form asks | forge, jira, rovo, mcp, typescript, react, forge-sql | You | To do |
+| App ID, if the form asks | `f67ba2d4-411d-492e-9b89-c84f2c4f155d` (developer console, 15 Dec 2026) | Claude | Done |
+| Installation link ("Try it out") | The production link in [../JUDGES.md](../JUDGES.md). It matched the console exactly on 15 Dec 2026, with distribution "Sharing with anyone". | Claude | Done |
+| Testing instructions | Link to `docs/JUDGES.md` in the repo | You | To do |
+| Public repo link | https://github.com/MaharMuavia/clearance (public, checked 15 Dec 2026) | Claude | Done |
+| Video link | Public on YouTube, under 5 minutes | You | To do |
+| Screenshots uploaded | The 11 shots below | You | To do |
+
+## Before submitting
+
+| Item | Owner | Status |
+|---|---|---|
+| Record the video ([../VIDEO.md](../VIDEO.md): checklist, script, YouTube title, description and chapters) | You | To do |
+| Upload it to YouTube as **Public**, add the captions file `docs/video-captions.srt` | You | To do |
+| Send the real length and each shot's start time | You | To do |
+| Re-time the captions and chapters to the recording | Claude | After the timings |
+| Put the video link in the README and DEVPOST.md | Claude | After the upload |
+| Take the 11 screenshots below | You | To do |
+| Check each screenshot against the list | Claude | After they're taken |
+| Developer console > Distribution > Edit: set **Stores personal data?** to **Yes** (Fix 7b). On 15 Dec 2026 it still said No. | You | To do |
+| Optional: check the app's pages in Jira's dark theme (profile picture > Theme > Dark, then back) | You | To do |
+| Decide about the name: "Clearance for Jira (Permission Audit & Access Review)" is already on the Marketplace | You | To decide |
+| Delete the "Before submitting" block at the top of DEVPOST.md | Claude | After the video and screenshots |
+| Final commit and push, then tag `codegeist-2026-submission` | Claude | After the block is deleted |
+| Submit on Devpost **by 21 December**, and save the confirmation (email or screenshot) | You | To do |
+
+## Final pass (Fix 8, 15 Dec 2026)
+
+| Check | Result | Owner | Status |
+|---|---|---|---|
+| `npm run check` | 28 test files, 699 tests passed | Claude | Done |
+| `forge lint` | "No issues found." | Claude | Done |
+| `forge eligibility -e production` | "The version of your app [2.2.0] that's deployed to [production] is eligible for the Runs on Atlassian program." | Claude | Done |
+| Deploy to production | Not needed: no app code has changed since 2.2.0 was deployed at 04:33:47 UTC on 15 Dec 2026. | Claude | Done |
+| Smoke test on the Fix 3 site (`clearance-judge-test`) | The production build opened on Home with its data (2 cleared, 3 held, 1 refused, nothing waiting). Ledger > Verify chain: "Intact. 22 entries checked". | Claude | Done |
+| Claims table at the top of VERIFIED.md | Every DEVPOST.md claim, with how and where it is proven | Claude | Done |
+
+## Screenshots
+
+For every shot:
+- **Light theme.**
+- Browser window **1440×900**, zoom 100%.
+- The demo site `one-atlas-kqqs`, the **production** build, open from **Settings > Marketplace apps > Clearance**.
+- Before you start: Enforce mode, approvers group `clearance-approvers`, four-eyes on.
+- Take them after recording the video, so the data from the takes is there.
+
+| # | Screen | Exact state |
+|---|---|---|
+| 1 | Home | **Last 7 days** selected. The counts, the chart and the chain of recent entries all visible: scroll so the chart sits just below the counts. |
+| 2 | A held request | Approvals > the **pending** CLSD-10 summary change, made by asking the green Operator to change CLSD-10's summary. Scroll so **The change** and **Signals**, with the hidden sentence quoted, are both on screen. |
+| 3 | The same request, executed | The same request after B has approved it: the **Executed** stamp and "decided by" in view. |
+| 4 | Ledger | The rail with a **revert arc** (after a revert, as in video shot 8). Drawer open on the **Executed** entry of that change, showing Hash and Previous hash. |
+| 5 | Chain integrity | Ledger, scrolled to **Chain integrity**, just after **Verify chain**: "Intact" and the checkpoint. |
+| 6 | Policies | **New rule**: name "Hold labels", priority 5, effect Hold, tool `add-label`. **Test this rule** run with `add-label` on CLSD-9, label `reviewed`, showing that it matches. Take the shot before clicking Create. |
+| 7 | Test bench | Add label, CLSD-9, label `checked`, **Dry run**: the verdict and the rule-by-rule list. |
+| 8 | Agent activity | CLSD-10, the **Agent activity** panel open (under the Apps button below the title). |
+| 9 | Rovo chat, Operator | The **green** Clearance Operator reporting the CLSD-10 summary change **on hold**, with its request id. |
+| 10 | Rovo chat, Auditor | The **yellow-chart** Clearance Auditor answering "What did agents change in project CLSD this week?" |
+| 11 | Settings, Connect | Settings scrolled to **Connect**: the MCP endpoint and "What can go around Clearance". |
+
+After the shots: reset CLSD-9 and CLSD-10 as in the VIDEO.md checklist, delete the "Hold labels" rule if it was saved, and reject anything left pending.

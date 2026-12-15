@@ -1,6 +1,6 @@
 # Architecture
 
-Clearance is a Forge app for Jira Cloud. It gives AI agents a set of write tools, and puts every call to them through the same steps a code change goes through: checked by rules, reviewed by a person when the rules say so, executed, logged, and revertible.
+Clearance is a Forge app for Jira Cloud. It gives AI agents a set of write tools, and puts every call to them through the same steps a code change goes through: checked by rules, reviewed by a person when the rules say so, executed and logged. Comments, labels and field changes can also be reverted.
 
 Everything runs on Forge. The app has no server of its own, calls no outside service, and declares no external network permission. `forge eligibility` reports it eligible for Runs on Atlassian.
 

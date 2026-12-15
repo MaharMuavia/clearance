@@ -2,7 +2,7 @@
 
 **Change control for AI agents in Jira.** Agents don't push to main. Why do they push to Jira?
 
-Clearance is a Forge app for Jira Cloud. AI agents make their Jira changes through its tools, and every call is checked by rules, held for a person when the rules say so, executed on approval, written to a tamper-evident ledger, and can be reverted.
+Clearance is a Forge app for Jira Cloud. AI agents make their Jira changes through its tools, and every call is checked by rules, held for a person when the rules say so, executed on approval, and written to a tamper-evident ledger. Comments, labels and field changes can be reverted.
 
 Built for Atlassian Codegeist 2026 (Apps for Software Teams; bonus prizes: Best app with Atlassian MCP, Best Agents).
 

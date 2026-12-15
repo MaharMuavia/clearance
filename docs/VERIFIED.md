@@ -9,7 +9,61 @@ or the installed SDK corrected the prompt. Status is one of:
 - **Pending (live)**: needs the deployed app; not yet run.
 - **Not documented**: the docs are silent; the design does not rely on it.
 
-Last updated: 14 Dec 2026 (Phase 7). Toolchain: `@forge/cli` 16.1.0, `@forge/api` 8.6.0, `@forge/sql` 4.0.12, Node 22.24.0 locally, runtime `nodejs24.x`.
+## Claims and where they are proven
+
+Every claim in `docs/DEVPOST.md`, in the order it appears there. README, JUDGES, VIDEO, PRIVACY and the app's own text make no claim that isn't in this table (checked in Fix 8).
+
+**Kind** says how a claim is proven:
+- **Live**: seen on a real site.
+- **Live (self-test)**: run on the demo site's real database by the Phase 1 self-test trigger.
+- **Docs**: read on Atlassian's pages.
+- **Code**: true of the code and manifest as shipped, and not something a live test can show.
+- **Unit tests only**: not seen live.
+
+| Claim (DEVPOST.md) | Kind | Where |
+|---|---|---|
+| Rovo's assistant asks the person in the chat to accept a change, and no rule looks at it. Its comment on a service desk issue was visible to the customer. | Live | Fix 1b; finding 1 |
+| An admin can allow or block an AI connector's write tools for a product, and Clearance's tools keep working when Atlassian's MCP server write is blocked | Docs, Live | Fix 1a, 1b |
+| How this differs: Rovo's confirmation, the MCP server permissions, the MCP audit log, and the two guardrail apps | Docs, Live (Connected apps pages) | Fix 6 |
+| Five governed write tools, from Rovo agents and from outside AI clients | Live | Phase 2; go/no-go 2; Fix 3 (all five run); Fix 7d |
+| Detectors on the target issue: hidden text, instructions addressed to an AI | Live | Phase 7 exit test; Fix 3 (CLSD-10) |
+| Detectors on the target issue: encoded blobs | Unit tests only | `src/domain/detectors` |
+| Detectors on the payload: secrets | Live | Phase 2 exit test (`payload.secret`); Fix 3 sample scenario |
+| Detectors on the payload: hidden text, planted instructions, links that carry data | Unit tests only | `src/domain/detectors` |
+| Cleared, refused or held; a tainted payload is refused, a tainted target is held | Live | Phase 2; Fix 3 |
+| Rules are ordered, editable and testable before saving | Live | Phase 6 exit test ("Test this rule"); Fix 3 (Policies) |
+| Rules can carry rate caps | Live (self-test) | Phase 1 exit test (rate-cap count) |
+| Approval executes at once, as the requester, after the agent has stopped and that person has signed out | Live | Phase 3 exit test; Fix 4 a (second run) |
+| The approval is bound to the payload and to the issue's state; if the issue changed, the approver reviews again | Live | Phase 3 exit test (`TARGET_CHANGED`) |
+| The ledger records decisions, approvals, executions, reverts, rule changes and settings changes, and never stores issue content | Live; Code (no content) | Phases 2, 3 and 6 exit tests; Phase 2 design point 10 |
+| The app verifies the chain and gives out checkpoints | Live | Phase 6 exit test; Fix 8 smoke test |
+| One-click revert for comments, labels and field updates, refused if the value has changed since | Live | Phase 3 exit test (`REVERT_CONFLICT`, field revert); Fix 4 e (comment, label) |
+| A read-only Auditor answers from ledger entries | Live | Phase 6 exit test; Fix 3 |
+| A test bench sends real calls through the same pipeline | Live | Phase 6 exit test; Fix 3 |
+| No server of its own, no external network permission, eligible for Runs on Atlassian | Code; Live (`forge eligibility`) | Fix 8: production 2.2.0 eligible |
+| `rovo:mcp` exposes nine tools; two `rovo:agent` modules; admin page, global page, issue panel | Code; Live | Manifest; Phase 6 exit test |
+| Forge SQL has no transactions; appends use a unique sequence and retries; two approvers cannot both win | Docs (SDK); Live (self-test) | Go/no-go 6; Phase 1 exit test ("Four approvals of one held request at once: exactly one won") |
+| Offline impersonation runs the approved change as its requester; no Jira call runs as the app | Live; Code | Fix 4 a; Phase 2 design point 1 |
+| A lifecycle trigger and two scheduled triggers: set up the database, expire holds, purge snapshots, check the chain daily | Live (setup, both jobs ran on schedule); Unit tests only (a real expiry or purge) | Fix 3 (tables on first open); Phase 3 exit test (hourly job); Fix 8 (daily check in the logs); Phase 3 finding 6 |
+| 699 unit tests | Live (`npm run check`) | Fix 8 |
+| Light and dark themes | Live | Phase 5 exit test ("Both themes") |
+| WCAG AA contrast | Code (computed for every text pair) | Phase 5: small held text uses a darker colour; the lighter one is kept for outlines, icons and the large stamp |
+| The AI review board is locked out: no model declared, no setting switches it on | Code; Live | Fix 2 |
+| A hash chain doesn't stop a full rewrite; a checkpoint kept elsewhere does | Live (self-test) | Phase 1 exit test (rewrite with recomputed hash) |
+| Action descriptions are capped at 255 characters | Live (`forge lint`) | Corrections, item 7 |
+| A hold created in Rovo is approved in Jira and executes with no further agent action | Live | Phase 3 exit test |
+| Two people: approval by a non-admin approver, written as the signed-out requester; self-approval refused; queue refused to a non-member | Live | Fix 4 a, b, c |
+| Editing the issue between hold and approval is caught | Live | Phase 3 exit test |
+| The ledger verifies on the live site, and a tampered row is named | Live (self-test) | Phase 1 exit test (edit 137, delete 50) |
+| A separate security review found no critical hole; its findings are fixed with tests | Code review | Phase 7 (Hardening) |
+| Clean-site install to a non-empty first screen with a sample scenario | Live | Fix 3 |
+| Rovo's confirmation card comes before a write action; Clearance's policy runs after it | Live | Go/no-go 5; Phase 2 |
+| Rovo and an outside MCP client both reach the function with a user identity; the client itself is not identified | Live | Go/no-go 3; Phase 2 finding 3 |
+| MCP bonus: an outside client connected, made governed writes, one held and later rejected in Jira; it read the ledger and verified the chain | Live | Go/no-go 2; Phase 4 exit test (held); Phase 5 exit test (rejected); Fix 7d (`query-ledger`, `verify-chain` from this client) |
+| Agents bonus: Operator writes only through governed tools; Auditor is read-only and scoped to what the user can browse; the live results listed | Code; Live | Manifest; Corrections, item 25 (scope); Fix 3 (Operator and Auditor) |
+| Personal data: account ids stored, names never; erasure not implemented | Code | Fix 7b |
+
+Last updated: 15 Dec 2026 (Fix 8). Toolchain: `@forge/cli` 16.1.0, `@forge/api` 8.6.0, `@forge/sql` 4.0.12, Node 22.24.0 locally, runtime `nodejs24.x`.
 
 ## Go/no-go items (section 3 of the build prompt)
 
@@ -912,6 +966,25 @@ Not verified: the tail of the Marketplace Privacy and Security tab page, which w
 | Dark theme | Not done. Switching Jira's theme is a setting of the developer's own account. | Open. Steps for the developer are in the Fix 7 status. |
 
 Not verified: whether simultaneous appends from separate clients fail.
+
+## Fix 8: final pass (15 Dec 2026)
+
+| Check | Result |
+|---|---|
+| `npm run check` | 28 test files, 699 tests passed |
+| `forge lint` | "No issues found." |
+| `forge eligibility -e production` | "The version of your app [2.2.0] that's deployed to [production] is eligible for the Runs on Atlassian program." |
+| Production deploy | Not repeated. `git diff` from Fix 2 to now touches no file under `src`, `static`, `manifest.yml` or the package files. `forge deploy list` shows production last deployed at 04:33:47 UTC, which is 2.2.0. |
+| Install link | Developer console, Distribution: "Sharing with anyone". Its installation link equals the links in JUDGES.md and the README, character for character. App ID `f67ba2d4-411d-492e-9b89-c84f2c4f155d`. "Stores personal data?" still reads **No** (see 7b: it should be Yes). |
+| Smoke test, `clearance-judge-test` (Fix 3 site), production 2.2.0 | The admin page opened on Home with its data: 2 cleared, 3 held, 1 refused, 0 waiting. Ledger > Verify chain: "Intact. 22 entries checked". |
+| Daily chain check on schedule | `forge logs`: production `{"job":"daily-check","ok":true,"checked":13}` at 2026-12-14T09:50:52Z; development at 2026-12-13T09:33:24Z and 2026-12-14T09:33:24Z. |
+
+The claims were aligned across the docs. These went further than the records support, and were softened:
+- **Tagline:** "every agent write is … revertible" became "every write through its tools is …". Transitions and created issues can't be reverted, and writes made another way aren't seen. The README and ARCHITECTURE.md opening lines were corrected the same way.
+- **"even if the agent stopped running hours ago"** became "even after the agent has stopped and that person has signed out". Fix 4 is what was tested; a gap of hours was not.
+- **VIDEO.md shot 8:** "a change an agent made can be reverted" became "a comment, label or field an agent changed can be reverted". The captions were regenerated.
+
+The claims table at the top of this file now marks the detectors that only unit tests cover: encoded blobs on the target, and hidden text, planted instructions and data-carrying links in the payload.
 
 ## Corrections to the build prompt
 
