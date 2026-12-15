@@ -19,7 +19,7 @@ The text for every field is in [../DEVPOST.md](../DEVPOST.md). Copy it section b
 | How the project meets the main technology requirement | DEVPOST.md, "How the Forge requirement is met" | You | Text ready |
 | "Built with" tags, if the form asks | forge, jira, rovo, mcp, typescript, react, forge-sql | You | To do |
 | App ID, if the form asks | `f67ba2d4-411d-492e-9b89-c84f2c4f155d` (developer console, 15 Dec 2026) | Claude | Done |
-| Installation link ("Try it out") | The production link in [../JUDGES.md](../JUDGES.md). It matched the console exactly on 15 Dec 2026, with distribution "Sharing with anyone". | Claude | Done |
+| Installation link ("Try it out") | The production link in [../JUDGES.md](../JUDGES.md). It was replaced on 15 Dec 2026 after the personal-data save, and checked to open "Get app". Distribution: "Sharing with anyone". | Claude | Done |
 | Testing instructions | Link to `docs/JUDGES.md` in the repo | You | To do |
 | Public repo link | https://github.com/MaharMuavia/clearance (public, checked 15 Dec 2026) | Claude | Done |
 | Video link | Public on YouTube, under 5 minutes | You | To do |
@@ -36,7 +36,8 @@ The text for every field is in [../DEVPOST.md](../DEVPOST.md). Copy it section b
 | Put the video link in the README and DEVPOST.md | Claude | After the upload |
 | Take the 11 screenshots below | You | To do |
 | Check each screenshot against the list | Claude | After they're taken |
-| Developer console > Distribution > Edit: set **Stores personal data?** to **Yes** (Fix 7b). On 15 Dec 2026 it still said No. | You | To do |
+| Developer console > Distribution > Edit: set **Stores personal data?** to **Yes** (Fix 7b) | Claude, with your OK | Done 15 Dec 2026. Saving replaced the install link; the docs carry the new one. |
+| **Don't save the distribution controls again** before judging ends. Every save makes a new install link and the old one stops working. If you do save, send the new link so the docs and Devpost can be updated. | You | Standing rule |
 | Optional: check the app's pages in Jira's dark theme (profile picture > Theme > Dark, then back) | You | To do |
 | Decide about the name: "Clearance for Jira (Permission Audit & Access Review)" is already on the Marketplace | You | To decide |
 | Delete the "Before submitting" block at the top of DEVPOST.md | Claude | After the video and screenshots |

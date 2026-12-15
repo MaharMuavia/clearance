@@ -979,6 +979,15 @@ Not verified: whether simultaneous appends from separate clients fail.
 | Smoke test, `clearance-judge-test` (Fix 3 site), production 2.2.0 | The admin page opened on Home with its data: 2 cleared, 3 held, 1 refused, 0 waiting. Ledger > Verify chain: "Intact. 22 entries checked". |
 | Daily chain check on schedule | `forge logs`: production `{"job":"daily-check","ok":true,"checked":13}` at 2026-12-14T09:50:52Z; development at 2026-12-13T09:33:24Z and 2026-12-14T09:33:24Z. |
 
+**Personal data answer, and a new install link.** With the developer's OK, Distribution > Edit was changed to "Does your app store personal data?" **Yes** and saved. The console then said "Distribution controls updated".
+
+Saving cleared the **Install this app onto** selection, and with it the installation link ("No link available"). Jira was ticked again, and the console made a **new** link with a different signature.
+- The **old link now answers "Invalid link. This installation link isn't valid."**
+- The new link opens "Get app" with the four permissions.
+- JUDGES.md and the README now carry the new link.
+
+Lesson for the checklist: **any save of the distribution controls replaces the install link.** After a save, the link in the docs and on Devpost has to be replaced too.
+
 The claims were aligned across the docs. These went further than the records support, and were softened:
 - **Tagline:** "every agent write is … revertible" became "every write through its tools is …". Transitions and created issues can't be reverted, and writes made another way aren't seen. The README and ARCHITECTURE.md opening lines were corrected the same way.
 - **"even if the agent stopped running hours ago"** became "even after the agent has stopped and that person has signed out". Fix 4 is what was tested; a gap of hours was not.
