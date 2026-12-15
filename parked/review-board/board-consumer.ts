@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { forgeLlm } from '../llm/forge-llm';
-import { runBoard } from '../pipeline/board';
-import { liveDeps } from '../pipeline/live';
+import { forgeLlm } from './forge-llm';
+import { runBoard } from '../../src/pipeline/board';
+import { liveDeps } from '../../src/pipeline/live';
 
 /**
  * The consumer behind the review-board queue. One event is one held request.

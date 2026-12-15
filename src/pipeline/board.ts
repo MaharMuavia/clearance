@@ -212,6 +212,7 @@ async function review(deps: BoardDeps, requestId: string, started: number): Prom
 }
 
 export async function runBoard(deps: BoardDeps, requestId: string): Promise<BoardOutcome> {
+  if (!deps.boardAvailable) return { status: 'skipped', note: 'locked' };
   const started = deps.now();
   // Only one delivery of an event gets past this line, so a review is paid for once.
   const claimed = await deps.briefs.claim(requestId, started).catch(() => false);

@@ -23,6 +23,8 @@ export interface PipelineDeps {
   >;
   snapshots: Pick<SnapshotRepo, 'insert' | 'getByLedgerSeq' | 'listByLedgerSeqs' | 'listRecent' | 'markReverted' | 'unmarkReverted' | 'purgeBefore'>;
   briefs: BriefRepo;
+  /** Whether this version ships the AI review board (domain/board/available.ts). When false, nothing may reach a model. */
+  boardAvailable: boolean;
   /** The queue in front of the review board. Rejects when the event could not be queued. */
   board: { enqueue(requestId: string): Promise<void> };
   settings: { load(): Promise<Settings>; save(settings: Settings): Promise<void> };

@@ -1,5 +1,5 @@
 import { chat, list } from '@forge/llm';
-import type { LlmPort } from './port';
+import type { LlmPort } from '../../src/llm/port';
 
 /**
  * Forge LLMs behind the port. Checked against @forge/llm 1.1.1 and the Forge LLMs reference

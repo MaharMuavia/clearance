@@ -58,7 +58,8 @@ export interface ApprovalDetail extends ApprovalItem {
   failureReason: string | null;
   reversible: boolean;
   canDecide: boolean;
-  board: BoardView;
+  /** Null when this version does not ship the review board. */
+  board: BoardView | null;
 }
 
 export interface Outcome {
@@ -316,6 +317,7 @@ export interface SettingsView {
   ok: true;
   settings: EditableSettings;
   groups: string[];
+  boardAvailable: boolean;
   models: Array<{ model: string; status: string; inputCredits: number; outputCredits: number }>;
   spend: {
     briefs: number;

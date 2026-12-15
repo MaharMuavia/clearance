@@ -17,14 +17,13 @@ Clearance sends nothing outside Atlassian. Its manifest declares no external net
 | Ledger entries | For each decision, approval, execution, revert, rule change and settings change: the time, the tool, the issue key and project key, the verdict, the rule, the Atlassian account id of the person the agent was acting for and of the approver, an optional self-reported agent name, and hashes. **No issue content and no content of a change.** | As long as the app is installed |
 | Held requests | A change that is waiting for approval, or was: the inputs of the change (which can include text an agent asked to write), the values of the fields it would change as they were, short excerpts of text that a detector matched, the requester's account id, and the approver's note. | As long as the app is installed |
 | Snapshots | The value of a changed field before and after an agent's change, so it can be reverted. | 30 days by default; a Jira admin sets the period in Settings |
-| Review board briefs | Only if a Jira admin switches the review board on: the examiners' findings (which can include short quotes from the issue) and the recommendation for a held change. | As long as the app is installed |
 | Rules and settings | The site's policies and configuration. | As long as the app is installed |
 
 Clearance does not store names, email addresses or avatars. Where a page shows a person's name, it is read from Jira at that moment and not kept.
 
 ## AI models
 
-The review board is off unless a Jira admin switches it on. When it is on, the text of an issue that a held change concerns, and the change itself, are sent to AI models hosted by Atlassian on the Forge platform (Forge LLMs) to prepare a brief for the approver. They are not sent to any service outside Atlassian. The models have no tools and cannot change anything.
+Clearance's own code calls no AI model: no issue content and no change is sent to one by the app. Its verdicts come from fixed checks and the site's rules. When someone uses one of Clearance's agents in Rovo, or their own AI client, that conversation is handled by Rovo or by that client, under their own terms.
 
 ## Logs
 

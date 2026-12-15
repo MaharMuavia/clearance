@@ -10,7 +10,7 @@ import { snapshotRepo } from '../db/snapshot-repo';
 import { forgeSql } from '../db/sql';
 import { ensureSchema, seedDefaultRules } from '../jobs/bootstrap';
 import { jiraClient } from '../jira/client';
-import { listModels } from '../llm/forge-llm';
+import { BOARD_AVAILABLE } from '../domain/board/available';
 import type { PipelineDeps } from './deps';
 
 /** The queue declared in manifest.yml for the review board's consumer. */
@@ -24,7 +24,9 @@ export const liveDeps: PipelineDeps = {
   requests: requestRepo(forgeSql),
   snapshots: snapshotRepo(forgeSql),
   checks: chainCheckRepo(forgeSql),
-  models: listModels,
+  boardAvailable: BOARD_AVAILABLE,
+  // No model is offered while the board is not shipped, so the Forge LLM SDK is not even bundled.
+  models: async () => [],
   seedDefaults: (now) => seedDefaultRules(forgeSql, now),
   briefs: briefRepo(forgeSql),
   board: {

@@ -233,15 +233,17 @@ function Request({ request, people }: { request: Detail; people: People }) {
         )}
       </section>
 
-      <section className="ck-stack" aria-labelledby="board-title">
-        <div className="ck-section-head">
-          <h2 className="ck-heading" id="board-title">
-            Review board
-          </h2>
-          <span className="ck-muted ck-small">Advice from AI models that have no tools. It cannot approve, reject or change anything. You decide.</span>
-        </div>
-        <BoardStrip board={request.board} />
-      </section>
+      {request.board !== null && (
+        <section className="ck-stack" aria-labelledby="board-title">
+          <div className="ck-section-head">
+            <h2 className="ck-heading" id="board-title">
+              Review board
+            </h2>
+            <span className="ck-muted ck-small">Advice from AI models that have no tools. It cannot approve, reject or change anything. You decide.</span>
+          </div>
+          <BoardStrip board={request.board} />
+        </section>
+      )}
 
       {pending && <Decide request={request} onOutcome={setOutcome} />}
     </div>
@@ -255,7 +257,7 @@ export function ApprovalDetail({ id, backTo }: { id: string; backTo: { path: str
     // While a review is on its way, look again every few seconds.
     refetchInterval: (query) => {
       const data = query.state.data;
-      return data?.ok === true && (data.request.board.state === 'queued' || data.request.board.state === 'running') ? 5000 : false;
+      return data?.ok === true && (data.request.board?.state === 'queued' || data.request.board?.state === 'running') ? 5000 : false;
     },
   });
   return (

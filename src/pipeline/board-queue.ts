@@ -8,12 +8,12 @@ import type { PipelineDeps } from './deps';
  * review was queued; never rejects.
  */
 export async function queueReview(
-  deps: Pick<PipelineDeps, 'briefs' | 'board'>,
+  deps: Pick<PipelineDeps, 'briefs' | 'board' | 'boardAvailable'>,
   settings: Pick<Settings, 'reviewBoard' | 'boardModel'>,
   requestId: string,
   now: number,
 ): Promise<boolean> {
-  if (!settings.reviewBoard) return false;
+  if (!deps.boardAvailable || !settings.reviewBoard) return false;
   try {
     await deps.briefs.queue(requestId, now);
   } catch {

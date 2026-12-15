@@ -113,6 +113,7 @@ export function world(): World {
     },
     deps: {
       jira,
+      boardAvailable: true,
       ready: async () => {},
       now: () => clock.now,
       newId: () => `id-${String((nextId += 1)).padStart(4, '0')}`,

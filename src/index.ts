@@ -18,7 +18,6 @@ export const queryLedger = queryLedgerHandler;
 export const verifyChain = verifyChainHandler;
 
 // Jobs.
-export { boardConsumerHandler as boardConsumer } from './jobs/board-consumer';
 export { bootstrapHandler as bootstrap } from './jobs/bootstrap';
 export { dailyCheckHandler as dailyCheck } from './jobs/daily-check';
 export { hourlyHandler as hourly } from './jobs/hourly';

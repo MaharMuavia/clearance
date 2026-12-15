@@ -235,34 +235,36 @@ function SettingsForm({ data }: { data: SettingsView }) {
         />
       </Section>
 
-      <Section title="Review board" note="Advisory only">
-        <p className="ck-muted measure">
-          When on, each held change is read by AI models hosted on Forge, which write a brief for the approver. They have no tools and cannot approve, reject or change
-          anything. Every token they use is billed to the app{'\u{2019}'}s developer account.
-        </p>
-        <Check checked={form.reviewBoard} onChange={(on) => set('reviewBoard', on)}>
-          Send held changes to the review board
-        </Check>
-        <div className="ck-field">
-          <label className="ck-label" htmlFor={`${ids}-model`}>
-            Model
-          </label>
-          <select id={`${ids}-model`} className="ck-select" value={form.boardModel} onChange={(event) => set('boardModel', event.target.value)}>
-            {models.map((model) => (
-              <option key={model.model} value={model.model}>
-                {model.model}
-                {model.status === 'not listed' ? ' (not listed by Forge now)' : ` (${model.inputCredits} in, ${model.outputCredits} out, credits per million tokens)`}
-              </option>
-            ))}
-          </select>
-          {data.models.length === 0 && <span className="ck-hint">The list of models could not be read just now, so the model cannot be changed.</span>}
-        </div>
-        <Number_ label="Token budget per review" hint="Input and output together. With a budget of 0 no model is ever called." value={form.boardTokenBudget} onChange={(value) => set('boardTokenBudget', value)} min={0} max={200_000} />
-        <div className="ck-stack sm">
-          <div className="ck-label">LLM spend to date</div>
-          <Spend spend={data.spend} />
-        </div>
-      </Section>
+      {data.boardAvailable && (
+        <Section title="Review board" note="Advisory only">
+          <p className="ck-muted measure">
+            When on, each held change is read by AI models hosted on Forge, which write a brief for the approver. They have no tools and cannot approve, reject or change
+            anything. Every token they use is billed to the app{'\u{2019}'}s developer account.
+          </p>
+          <Check checked={form.reviewBoard} onChange={(on) => set('reviewBoard', on)}>
+            Send held changes to the review board
+          </Check>
+          <div className="ck-field">
+            <label className="ck-label" htmlFor={`${ids}-model`}>
+              Model
+            </label>
+            <select id={`${ids}-model`} className="ck-select" value={form.boardModel} onChange={(event) => set('boardModel', event.target.value)}>
+              {models.map((model) => (
+                <option key={model.model} value={model.model}>
+                  {model.model}
+                  {model.status === 'not listed' ? ' (not listed by Forge now)' : ` (${model.inputCredits} in, ${model.outputCredits} out, credits per million tokens)`}
+                </option>
+              ))}
+            </select>
+            {data.models.length === 0 && <span className="ck-hint">The list of models could not be read just now, so the model cannot be changed.</span>}
+          </div>
+          <Number_ label="Token budget per review" hint="Input and output together. With a budget of 0 no model is ever called." value={form.boardTokenBudget} onChange={(value) => set('boardTokenBudget', value)} min={0} max={200_000} />
+          <div className="ck-stack sm">
+            <div className="ck-label">LLM spend to date</div>
+            <Spend spend={data.spend} />
+          </div>
+        </Section>
+      )}
 
       {save.data !== undefined && !save.data.ok && (
         <Notice tone="refused" icon="alert">

@@ -42,17 +42,18 @@ The Settings page in the app says the same.
 ```
 manifest.yml            Forge modules, scopes, the two agents' prompts
 src/domain/             Pure logic with unit tests: detectors, policy, hold lifecycle,
-                        hash chain, revert plan, review board forms and clamp
-src/pipeline/           The write pipeline, approval, revert, the review board, the audit tools
+                        hash chain, revert plan
+src/pipeline/           The write pipeline, approval, revert, the audit tools
 src/actions/            Rovo action handlers (thin)
 src/resolvers/          The pages' backend; each one re-checks the caller's role
 src/db/                 Forge SQL repositories and migrations
 src/jira/               The Jira REST calls, always as a user, never as the app
-src/jobs/               Install, hourly and daily jobs; the review board's queue consumer
+src/jobs/               Install, hourly and daily jobs
 static/ui-kit/          The design system
 static/app/             The app's pages (admin page and global page share one bundle)
 static/issue-panel/     "Agent activity" on each issue
 test/                   Unit tests (vitest)
+parked/                 Code that is not in the app that ships (the AI review board's adapters)
 ```
 
 ## Develop
@@ -79,4 +80,4 @@ There are no environment variables and no secrets. The app calls no outside serv
 
 ## Costs
 
-The review board uses Forge-hosted models, and Forge bills their tokens to the app's developer. It is switched off by default; a Jira admin can switch it on in Settings and set a token budget per review.
+This version calls no AI model, so installing it creates no model bill for anyone. The source contains an AI review board (`src/domain/board`, `src/pipeline/board.ts`, `parked/review-board`) that is unit-tested, has never been run against live models, and is locked off: Forge would bill its tokens to the app's developer for every site that installs the app. `src/domain/board/available.ts` says how to bring it back.

@@ -48,7 +48,8 @@ export interface Spend {
   byModel: Array<{ model: string; briefs: number; inputTokens: number; outputTokens: number; usd: number | null }>;
 }
 
-export type SettingsView = { ok: true; settings: EditableSettings; groups: string[]; models: ModelOption[]; spend: Spend } | Refusal;
+/** `boardAvailable` false: this version does not ship the review board, and the page leaves it out. */
+export type SettingsView = { ok: true; settings: EditableSettings; groups: string[]; boardAvailable: boolean; models: ModelOption[]; spend: Spend } | Refusal;
 
 export async function getSettings(deps: PipelineDeps, caller: Caller | null): Promise<SettingsView> {
   const refused = await adminOnly(deps, caller);
@@ -57,7 +58,7 @@ export async function getSettings(deps: PipelineDeps, caller: Caller | null): Pr
     deps.settings.load(),
     deps.jira.findGroups(SESSION),
     // The list of models is a convenience: without it the page still shows the stored one.
-    deps.models().catch(() => []),
+    deps.boardAvailable ? deps.models().catch(() => []) : [],
     deps.briefs.usage(),
   ]);
   if (!groups.ok) return refuse('ERROR', `The site's groups could not be read (${groups.error}).`);
@@ -72,6 +73,7 @@ export async function getSettings(deps: PipelineDeps, caller: Caller | null): Pr
     ok: true,
     settings: visible(settings),
     groups: [...groups.data].sort(),
+    boardAvailable: deps.boardAvailable,
     models,
     spend: {
       briefs: sum((row) => row.briefs),
@@ -94,6 +96,7 @@ export async function saveSettings(deps: PipelineDeps, payload: unknown, caller:
     return refuse('INVALID_INPUT', issue === undefined ? 'That setting cannot be saved.' : `${issue.path.join('.') || 'settings'}: ${issue.message}`);
   }
   const patch = parsed.data;
+  if (patch.reviewBoard === true && !deps.boardAvailable) return refuse('INVALID_INPUT', 'The AI review board is not part of this version of Clearance.');
   const current = await deps.settings.load();
 
   // A name that Jira or Forge does not know would save cleanly and then quietly do nothing.

@@ -244,7 +244,7 @@ Docs read on 13 Dec 2026:
 | Pushing from an action | Confirmed (live) | `new Queue({ key }).push({ body })` from `@forge/events` 3.0.12 inside a Rovo action function. The consumer ran about 4 s after the push. |
 | Impersonation in a consumer | Confirmed (live) | `api.asUser(accountId)` read the issue, its comments, its field list and its changelog from inside the consumer, with nobody signed in. |
 | Redelivery | Confirmed (docs) | An event whose handler throws is delivered again, with backoff, for up to 24 hours. The consumer therefore never throws, and a review is claimed with a conditional `UPDATE` (queued to running) so it cannot run twice. |
-| Not stated in the docs | Open | Rate limits for Forge LLMs; whether `chat` may be called from every function type (only `list` was run, from a web trigger function). |
+| Not stated in the docs | Open (rate limits answered on 15 Dec 2026, see "Fix 2") | Rate limits for Forge LLMs; whether `chat` may be called from every function type (only `list` was run, from a web trigger function). |
 
 How it works, in the order it runs (`src/pipeline/board.ts`):
 
@@ -522,7 +522,7 @@ Not verified:
 - The new pages in the dark theme. Switching Jira's theme is the developer's setting.
 - The screen fixes that need a failure to show: a refresh failing under a half-typed note, a setup step that does not reach the server, a rejected priority, a failed "Load older entries". They are in the code and type-checked; nothing on the site was broken on purpose to see them.
 - The monitor-mode line on a narrow frame (the site was not switched to monitor).
-- The review board with real models, still (see Phase 4).
+- The review board with real models, still (see Phase 4). It is no longer in the version that ships (see "Fix 2").
 
 Things on the site this test changed: on the development build, ledger entries 58 to 64; HR-1 is as it was (no labels); CLSD-7 is unchanged (the due-date change was rejected); nothing is pending. The production build is now installed on the site as well, with its own ledger (13 entries), two more sample issues (CLSD-9 with one sample comment, CLSD-10 unchanged after the revert), default settings, and nothing pending. Two "Clearance" entries now appear under Apps, one for each build.
 
@@ -601,6 +601,64 @@ The claim is replaced everywhere it was made: Settings > Connect ("What can go a
 
 Not verified: whether the block also stops a client that was **already connected with write access** when the admin switches it on. Atlassian's page says "Changes take effect immediately"; this test only had a connection made after the block. Also not verified: whether any Rovo setting outside the pages read stops the assistant's writes; whether an agent built in Rovo Studio with Atlassian's own write tools behaves like the default assistant; any plan other than this site's.
 
+## Fix 2: the review board is locked off, not run live
+
+**Outcome (15 Dec 2026).** The fix prompt asked for live runs against real models. The developer chose not to pay for them, so none of the runs a to e with real models was made, no cost per brief was measured, and no `chat` call has ever been made by this app. Instead of shipping an unproven feature behind a setting, the board is locked out of this version.
+
+### Why not just leave it off by default
+
+"Off by default" leaves the switch with the admin of every site that installs the app, and the bill with the developer. The next section has the sources.
+
+### What was checked before deciding (15 Dec 2026)
+
+| Question | Answer | Source |
+|---|---|---|
+| Is the board's model still offered? | Yes. `claude-haiku-5-5`, ACTIVE, retirement "not sooner than October 7, 2027". | https://developer.atlassian.com/platform/forge/runtime-reference/forge-llms-models/ |
+| Is it still the cheapest? | Yes, of eleven. $0.50 per million input tokens and $2.50 per million output tokens (5 credits each way). Next is `claude-haiku-4-5` at twice that. "No free usage allowance"; billed to the app's developer. | https://developer.atlassian.com/platform/forge/runtime-reference/forge-llms-api-pricing/ |
+| Rate limits (open since Phase 4) | Now documented: per installation, 100 requests and 500,000 tokens a minute, and up to 5 minutes for one answer. A review is four requests. | https://developer.atlassian.com/platform/forge/limits-llm/ |
+
+**Budget.** Prompt sizes were measured with the board's own prompt code on the hidden-instruction sample issue as it stands in Jira (CLSD-10), at the code's deliberately high estimate of three characters to a token: Context 763, Injection 876, Impact 621, Arbiter 1,078 with every examiner's form full. Output is capped at 700 tokens per examiner and 500 for the Arbiter.
+
+| Token budget | What happens on that issue | Most one review can cost, any issue |
+|---|---|---|
+| under 6,750 | No examiner is called | $0 |
+| 6,750 and 7,000 | All four run, but the evidence is cut short | $0.0087 |
+| **8,000** | **All four run on the whole issue, nothing cut** | **$0.0092** |
+| 20,000 (the default) | The same on this issue; more room on long ones | $0.0152 |
+
+8,000 was the budget planned for the live runs. "Most" assumes every call uses its full allowance and that the platform honours `max_completion_tokens`.
+
+**Paying for it.** Model tokens have no free allowance, so a single review makes the month's bill more than zero. Atlassian bills the Developer Space on the first of the next month. If it has no valid payment method then, a 14-day "pre-dunning" period starts, with notices and up to five retries, and after it "customers can't access your apps and see an error when they try", for every app in the space (https://developer.atlassian.com/platform/forge/developer-space/billing-for-developer-spaces/, read 15 Dec 2026). On 15 Dec 2026 the console still showed "Add payment details" for the space this app is in. The same would follow if an admin of any site that installs the app switched the board on.
+
+**No hackathon credits.** The Codegeist 2026 page says "Codegeist does not provide credits for Forge LLM usage", and that using them "is completely optional, and you do not need them to enter or win" (https://codegeist2026.devpost.com/, read 15 Dec 2026). Judging runs from 5 January to 3 February 2027, so an unpaid December bill would lead to the app being blocked in the middle of it. An Atlassian staff member confirmed that judges' demo sites have Rovo and that Forge LLMs work there (https://community.developer.atlassian.com/t/103823, 11 Nov 2026).
+
+Also read in the official rules the same day, for Fix 7a (https://codegeist2026.devpost.com/rules): five equally weighted criteria (technological implementation, design, potential impact, innovation, presentation), as the build prompt says, not three. "The same Submission can win up to one Grand Prize and one Bonus Prize." The project "must function as depicted in the video and/or expressed in the text description". The video must be under five minutes and public on YouTube.
+
+### What was changed
+
+- `BOARD_AVAILABLE` in `src/domain/board/available.ts` is false. While it is: a hold queues no review, the review code returns before reading anything, saving `reviewBoard: true` is refused with no ledger entry, a site where it was stored as on gets no review, and the pages are told there is no board and leave it out.
+- `manifest.yml` no longer declares `llm` or `consumer`, and the two files that connected the board to them moved to `parked/review-board`. The app that ships does not import `@forge/llm`.
+- The board's own logic and its unit tests stay in the source.
+- README, ARCHITECTURE, JUDGES, DEVPOST, VIDEO and PRIVACY now say the board is not in this version. The video no longer shows or names it.
+
+### Tests
+
+| Check | Result |
+|---|---|
+| `npm run check` | Passed: 699 tests in 28 files (six new, in `test/board-lock.test.ts`, seen to fail first because the lock did not exist), types, lint, both UI builds. |
+| `forge lint` and deploy | "No issues found". Development 5.13.0, then production 2.2.0, both eligible for Runs on Atlassian. Removing the two modules did not need a major version. |
+| Settings page, development | Retention is followed by Save and then Connect. No review board section, no model list. |
+| `update-field` priority on CLSD-6 from the outside MCP client, development | Held as `89eb78ac-...`, ledger entry 67. The log shows the hold and the pages' own calls, and no review job. |
+| Settings page, production | The same as on development. |
+| The request page, development | The change, Signals, Decide. No review board section. |
+| Reject, then verify | Rejected (entry 68), nothing written, chain intact at 68 entries. |
+
+### Not verified
+
+- Everything about the board with a real model: that an examiner quotes a hidden instruction, that a clean issue gets an approve, that real output fits the forms, the time a review takes, and its cost. Phase 4's open items stay open.
+- The refusal when a page asks to switch the board on was run in unit tests only; no page offers the switch any more.
+- A hold on the production installation after this change. Its build is the same.
+
 ## Corrections to the build prompt
 
 1. **Resolver timeout.** The prompt says UI resolvers have 25 s. The limits page gives 25 s only for "UI modules invoked by Forge Remote" and does not state a figure for ordinary Custom UI resolvers. Treat 25 s as the working budget for approve-and-execute. Measured in Phase 3: approve and execute took 1.3 to 2.4 s.
@@ -620,7 +678,7 @@ Not verified: whether the block also stops a client that was **already connected
 15. **The first screen ships in Phase 3, not Phase 5.** The phase list puts all UI in Phase 5, but the Phase 3 exit test needs a resolver call and a resolver needs a UI module. A plain page was built now and is restyled in Phase 5.
 16. **The page has its own package.** `static/app` is a Vite and React project with its own `package.json`; `npm run check` at the root builds it (`build:ui`), and the manifest serves `static/app/build`, which is not committed.
 17. **A major version needs an explicit flag.** `forge deploy --non-interactive` stops with "1 approval requested" when a change forces a major version; `--approve MAJOR_VERSION_RULE` acknowledges it. The `llm` module forces one.
-18. **Forge LLMs are billed to the developer.** The build prompt asks for a review board on every hold and a real cost per brief. With no free allowance, the board is off by default and the paid exit test was not run (Phase 4 exit test).
+18. **Forge LLMs are billed to the developer.** The build prompt asks for a review board on every hold and a real cost per brief. With no free allowance, the board was off by default and the paid exit test was not run (Phase 4 exit test). Since 15 Dec 2026 it is locked out of the version that ships (see "Fix 2").
 19. **The UI package moved up one folder.** Correction 16 said `static/app` has its own `package.json`. Since Phase 5 the package is `static/package.json`, shared by `static/app` and `static/ui-kit`; the manifest still serves `static/app/build`.
 20. **No Radix select, and no Radix overlay.** The build prompt lists Radix for dialog, popover, select, tabs and tooltip. The two dropdowns on Home are native `<select>` elements, which are accessible as they are. The drawer uses Radix Dialog without `Dialog.Overlay`, because the overlay locks scrolling by injecting a `<style>` element that `style-src 'self'` would block; the backdrop is a plain element. No popover is needed yet.
 21. **`permissions.content.styles` is not set.** The prompt says inline styles need `unsafe-inline`. The app sets style only through the DOM (React `style` props and Radix positioning), which the policy allows, and the console shows no violation. The stricter policy is kept.

@@ -146,8 +146,8 @@ export interface ApprovalDetail extends ApprovalItem {
   reversible: boolean;
   /** Whether the caller could approve this right now. */
   canDecide: boolean;
-  /** The review board's advice, or where it stands. Advisory: nothing acts on it. */
-  board: BoardView;
+  /** The review board's advice, or where it stands. Advisory: nothing acts on it. Null when this version does not ship the board. */
+  board: BoardView | null;
 }
 
 /**
@@ -198,7 +198,7 @@ export async function getApproval(deps: PipelineDeps, payload: unknown, caller: 
  * @param mayDecide whether the person looking is allowed to approve or reject it.
  */
 export async function approvalDetail(
-  deps: Pick<PipelineDeps, 'briefs'>,
+  deps: Pick<PipelineDeps, 'briefs' | 'boardAvailable'>,
   request: HoldRequest,
   mayDecide: boolean,
   now: number,
@@ -216,6 +216,6 @@ export async function approvalDetail(
     failureReason: request.failureReason,
     reversible: reversible(request.tool),
     canDecide: effectiveStatus(request, now) === 'pending' && mayDecide,
-    board: boardView(await deps.briefs.get(request.id).catch(() => null), now),
+    board: deps.boardAvailable ? boardView(await deps.briefs.get(request.id).catch(() => null), now) : null,
   };
 }

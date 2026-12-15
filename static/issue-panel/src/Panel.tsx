@@ -115,7 +115,7 @@ function Hold({
               ))}
             </div>
           )}
-          <CompactBrief board={detail.board} />
+          {detail.board !== null && <CompactBrief board={detail.board} />}
           {approver && <Decide request={detail} onOutcome={onOutcome} />}
           <div>
             <OpenInApp path={`/approvals/${item.id}`}>Open the full request</OpenInApp>

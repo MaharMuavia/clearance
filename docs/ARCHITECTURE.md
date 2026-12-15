@@ -29,8 +29,6 @@ flowchart TD
   S4 -->|refused| R[Nothing is written.<br/>The agent is told why]
   S4 -->|held| H[(Held request<br/>bound to the payload hash<br/>and the issue's state)]
 
-  H -.->|if switched on| B[Review board<br/>three examiners with no tools,<br/>an Arbiter that sees no issue text,<br/>and a clamp in code]
-  B -.->|advice only| U
   H --> U[A person decides<br/>Approvals page or issue panel]
   U -->|approve: payload and target<br/>are checked again| W
   U -->|reject, or nobody decides in time| C[Closed. Never executed]
@@ -56,12 +54,11 @@ flowchart TD
 | Clearance Operator and Clearance Auditor | `rovo:agent` (two) | prompts in `manifest.yml` |
 | The app's pages: Home, Approvals, Policies, Test bench, Ledger, Settings | `jira:adminPage` (all six, for Jira admins) and `jira:globalPage` (Approvals, Ledger, My requests) | `static/app`, resolvers in `src/resolvers` |
 | "Agent activity" on each issue | `jira:issuePanel` | `static/issue-panel`, `src/resolvers/issue.ts` |
-| Ledger, rules, held requests, briefs, snapshots, chain checks | `sql` (six tables) | `src/db` |
+| Ledger, rules, held requests, snapshots, chain checks | `sql` (six tables; the sixth, for the review board, is not written to in this version) | `src/db` |
 | Site settings | Forge key-value store (`storage:app`) | `src/db/settings-store.ts` |
-| Review board | `llm` (Forge-hosted Claude models) and `consumer` (a queue, off the request path) | `src/pipeline/board.ts`, `src/domain/board` |
 | Set-up on install, hourly expiry and clean-up, daily chain check | `trigger`, `scheduledTrigger` (two) | `src/jobs` |
 
-Business logic is in `src/domain` as pure functions with unit tests: the detectors, the policy evaluator, the hold lifecycle, the hash chain, the revert plan, the review board's forms and clamp. Handlers and resolvers are thin.
+Business logic is in `src/domain` as pure functions with unit tests: the detectors, the policy evaluator, the hold lifecycle, the hash chain, the revert plan. Handlers and resolvers are thin.
 
 ## The pipeline, step by step
 
@@ -93,11 +90,12 @@ What this does and does not prove, stated the same way in the app:
 - Walking the chain detects any stored entry that was edited, removed or reordered.
 - It cannot show that the whole chain was not rewritten from the start. A **checkpoint** (sequence number, hash, time) saved outside the app is what shows that. The Ledger page gives one after each check and compares a saved one with the ledger later.
 
-## Review board (advisory, off by default)
+## Review board (built, not in this version)
 
-When a change is held and the board is switched on, a queue consumer builds an evidence pack in code and asks three examiners in parallel (context, injection, impact). They run on Forge-hosted models, have no tools, and answer by filling a fixed form. Code then drops every quote that is not an exact substring of its source and every issue key that is not in the pack. The Arbiter, which writes the recommendation, receives only those verdicts, codes, counts and names: it never sees text from the issue or the payload. A clamp in code lowers "approve" to "needs info" whenever a detector fired or the injection examiner did not say clean. Nothing the board says grants or executes anything; it is shown to the approver as advice.
+The source contains an AI review board that is locked off. It is unit-tested with a stand-in for the model and has never been run against a live one. Forge bills model tokens to the app's developer for every site that installs the app, so a setting an admin can reach was not a safe enough switch. While `BOARD_AVAILABLE` in `src/domain/board/available.ts` is false, the manifest declares no model, no code path reaches one, saving the setting is refused, and the pages leave the board out. `test/board-lock.test.ts` checks all of that.
 
-Every token is billed to the app's developer, so the board ships switched off with a token budget per review.
+How it is designed: when a change is held, a queue consumer builds an evidence pack in code and asks three examiners in parallel (context, injection, impact). They run on Forge-hosted models, have no tools, and answer by filling a fixed form. Code then drops every quote that is not an exact substring of its source and every issue key that is not in the pack. The Arbiter, which writes the recommendation, receives only those verdicts, codes, counts and names: it never sees text from the issue or the payload. A clamp in code lowers "approve" to "needs info" whenever a detector fired or the injection examiner did not say clean. Nothing the board says grants or executes anything; it is shown to the approver as advice.
+
 
 ## Who can do what
 
