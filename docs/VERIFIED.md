@@ -526,6 +526,81 @@ Not verified:
 
 Things on the site this test changed: on the development build, ledger entries 58 to 64; HR-1 is as it was (no labels); CLSD-7 is unchanged (the due-date change was rejected); nothing is pending. The production build is now installed on the site as well, with its own ledger (13 entries), two more sample issues (CLSD-9 with one sample comment, CLSD-10 unchanged after the revert), default settings, and nothing pending. Two "Clearance" entries now appear under Apps, one for each build.
 
+## Fix 1: making Clearance the only write path
+
+The claim under test, as the README, the judges' guide, the Devpost text and Settings > Connect make it: "switch off write access for other AI connectors with Atlassian's admin controls and leave Clearance as the write path." Until 14 Dec 2026 it had been written down and never tested.
+
+### 1a. What the documentation says (read 14 Dec 2026)
+
+The support.atlassian.com pages below were read in full in a browser on that date, not from a search summary, with one exception: the page of MCP server settings was read through a fetch tool and is used only for the names of its options. The developer.atlassian.com pages were read through the Forge documentation tool.
+
+| Question | Answer | Source |
+|---|---|---|
+| Can an admin block **write** for Atlassian's own MCP server, apart from read? | **Yes, documented.** Atlassian Administration > Connectors > **Atlassian MCP server** > **Permissions** tab. Three rows: Read, Write, Search, each Allowed, Blocked or Partially allowed. "To restrict or allow specific actions — such as preventing the MCP server from creating or editing content — use the Permissions tab." A blocked call answers "Access denied: Your organization admin has not authorized the write permission." Changes "take effect immediately". | https://support.atlassian.com/security-and-access-policies/docs/configure-atlassian-mcp-server-permissions/ |
+| At what level? | Organisation-wide, with "Edit details" to set it "per app (for example Jira vs Confluence)". Nothing per AI client, per user or per group. The page names no plan and no beta. | same page |
+| Does that setting reach a Forge app's own `rovo:mcp` tools? | **Not stated.** The page says its settings "take precedence over settings in Connected Apps or individual app permissions in Marketplace", and a Forge app's tools are served from the same host (`mcp.atlassian.com/forge/<appId>`). Whether blocking Write also blocks Clearance's write tools for outside clients is the main thing the live test has to answer. | same page; https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-mcp/ |
+| Other controls on the Atlassian MCP server | Which domains may connect, an "API token" toggle under Authentication, access to several sites, external users. | https://support.atlassian.com/security-and-access-policies/docs/control-atlassian-rovo-mcp-server-settings/ |
+| Can an admin block the **write actions built into Rovo** (the default assistant in Rovo Chat, Atlassian's own agents), apart from read? | **No documented control.** What an agent may do is bounded by the user's own permissions ("If the user can't comment, the agent can't comment") and by the tools its owner gives it in Studio ("You can also explicitly limit what an agent can or can't do in the instructions or by changing what tools it is configured with"). There is no admin setting on that page, or on the Rovo access page, that turns write actions off and leaves read on. | https://support.atlassian.com/rovo/docs/rovo-agent-permissions-and-governance/ |
+| What an admin can switch off for Rovo | Everything, per Atlassian app: AI and Rovo > Access > Add app > Block access. "Blocking an app will disable all current and upcoming AI features for that app. Rovo AI features like Agents and Chat will also be disabled." Chat stays "as long as any Jira app on that site still has Rovo enabled". That would switch off the agents Clearance brings as well. Standard, Premium and Enterprise. | https://support.atlassian.com/organization-administration/docs/manage-rovo-access/ |
+| "Enable read-only tools" | Exists, at Connectors > Settings > Included tools, with three choices: Enable tools, Enable read-only tools, Disable tools. But it covers "the actions and MCP tools that Atlassian's included connectors make available": its write tools "create or change content in the third-party app". It is about connectors to other products, not Jira's own actions. Standard, Premium and Enterprise. | https://support.atlassian.com/organization-administration/docs/manage-included-tools-for-connectors/ |
+| Outside clients and a Forge app's tools | Off by default; a site or organisation admin turns them on per installation at Apps > Sites > the site > Connected apps > the app > Tools. A known issue on the tutorial page: for `asUser()` to work from a third-party client "the tool's user must have an app consent entry for this app in their Connected apps". | https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-mcp/ , https://developer.atlassian.com/platform/forge/read-jira-issues-with-a-rovo-mcp-tool/ |
+
+Not from Atlassian's own documentation, so not relied on: a community write-up says there is an organisation setting that restricts agents to read-only inside automation rules, and community threads from 2025 in which admins say Rovo Chat's actions cannot be controlled.
+
+What the documentation leads one to expect, before any test:
+
+- An outside AI client using **Atlassian's own MCP server** can be held to read-only by an admin.
+- The **default assistant in Rovo Chat** cannot. An admin's only levers are the user's Jira permissions, or switching Rovo off for the whole app.
+- So the claim as written is true for one kind of connector and not for the other, unless the live test shows otherwise.
+
+### 1b. Live test (15 Dec 2026, `one-atlas-kqqs`)
+
+The developer asked for the browser to be driven for them and kept the admin switch for themselves.
+
+**The screen, before any change.** Atlassian Administration > Connectors > Atlassian MCP server > Permissions. It differs from the help page: five rows, not three, each with a count of toolsets. Read 17/17 allowed, Write 17/17 allowed, Search 4/4 allowed, Delete 0/1 allowed, Manage 0/1 allowed. The page says "Each permission is managed independently and blocking one doesn't automatically block others." Opening Write shows a list, "Allow all toolsets", "Allow some toolsets" or "Block all toolsets"; a switch, "Allow new write toolsets"; and the 17 toolsets by name (`write_jira`, `write_confluence`, `write_bitbucket` and so on). All 17 are Atlassian's own. **No toolset belongs to Clearance or to any other installed app.**
+
+**Before the lock-down.**
+
+| Path | Request | Result |
+|---|---|---|
+| Default assistant in Rovo Chat | "Add a comment to CLSD-6 saying lockdown test 1." | Proposed the comment on a card with "Dismiss" and "Accept all". Accepted: Jira holds comment 84938, "lockdown test 1", by the signed-in user, **visible to the customer** (`jsdPublic: true`). Clearance's ledger has no entry for it. |
+
+**The lock-down.** The developer chose "Block all toolsets" for Write and saved. Re-read afterwards: Write **0/17 allowed**, Read 17/17, Search 4/4, Delete 0/1, Manage 0/1. This is the most restrictive write setting on that page.
+
+**After the lock-down**, same issue, same user, within three minutes:
+
+| Path | Request | Result |
+|---|---|---|
+| Clearance's `add-comment` from an outside MCP client (development build, 5.10.0) | "lockdown test 4 (Clearance from an outside AI client)" | **Still works, governed.** Cleared by "Allow comments and labels", ledger entries 65 and 66, comment 84939, an internal note. This answers the question the documentation leaves open: the MCP server's Write setting does not reach a Forge app's own `rovo:mcp` tools. |
+| Default assistant in Rovo Chat | "Add a comment to CLSD-6 saying lockdown test 2." | **Still writes.** Same card, same "Accept all", comment 84940, visible to the customer, no ledger entry in either build. |
+| Clearance Operator in Rovo Chat (production build, 2.0.0) | "Add a comment to CLSD-6 saying lockdown test 3." | **Still works, governed.** Rovo's card, "Confirm selected", then comment 84941, an internal note, entries 14 and 15 in the production ledger. First call to the production build's agent. |
+| An outside client (Claude Code) on Atlassian's own MCP server, `https://mcp.atlassian.com/v2/mcp`, signed in by the developer **after** the lock-down | Read CLSD-6; then `executeWrite` with `addOrEditJiraIssueComment`, "lockdown test 5"; then read again | **The write fails, reading works.** Tried twice, in two runs. Each time the reads before and after succeeded and the write came back as `MCP server "atlassian-own" requires re-authorization (token expired)`. Jira holds no such comment. The token had not expired, since the read after it worked. The message is the client's own wording, not the "Access denied: Your organization admin has not authorized the write permission" that Atlassian's page promises, so the cause is not shown by the message alone; see the control below. |
+
+**The control: Write allowed again.** The developer set Write back to "Allow all toolsets" with new toolsets allowed. Re-read: 17/17 allowed, as before the test.
+
+| Outside client on Atlassian's own MCP server | Result |
+|---|---|
+| The **same sign-in** as before ("lockdown test 6") | Still refused, same message. Reads work. |
+| A **new sign-in**, approved with Write allowed ("lockdown test 7") | **Written**: comment 84942, visible to the customer (`jsmCommentType: publicComment`). |
+
+So the refusal followed the sign-in, not the state of the switch at the moment of the call. The reading that fits all of it: a connection approved while Write is blocked is never given write access, and it stays that way until the person signs in again. Two practical consequences: the block works on new connections, and after lifting it clients must reconnect.
+
+**Result: it only partly works.** The setting exists, it stopped an outside client that connected under it, and Clearance is not affected by it. But it does not touch the assistant built into Rovo Chat, which is the most likely way round Clearance for anyone already in Jira. No documented admin setting does.
+
+Also seen: the same request through the default assistant made a comment the customer can read, and through Clearance made an internal note. Clearance chooses internal for service projects (Phase 2).
+
+**Outside clients are one switch, not one per tool.** On the app's page in Connected apps (View app details, Details tab) the heading is "Tools", the setting "Expose tools to MCP-compatible apps", the button "Enable tools". It is Enabled for the development build and Disabled for the production build. This matches item 2 of the go/no-go table. The app's Connect section, the judges' guide and the Phase 6 table said tools are switched on one by one; the first two are corrected.
+
+Left as it was found: Write is back to 17/17 allowed, and the test connection to Atlassian's MCP server was signed out and removed. CLSD-6 keeps five test comments (84938 to 84942); 84938, 84940 and 84942 are visible to the customer.
+
+### 1c. What was changed
+
+Shipped in 5.11.0 (development, section read on screen) and 2.1.0 (production, same build, not opened there).
+
+The claim is replaced everywhere it was made: Settings > Connect ("What can go around Clearance", with the exact path for the MCP server and a plain statement about the Rovo chat assistant), README, ARCHITECTURE, JUDGES, DEVPOST (Inspiration, Challenges, What's next, the MCP bonus) and VIDEO (shots 1 and 14). No video shot of an admin closing the path: the test does not support one. VIDEO shot 1 and DEVPOST also said there was "no review" and "no undo"; the user does get an accept card, and undo was not tested, so both lines now say only what was seen.
+
+Not verified: whether the block also stops a client that was **already connected with write access** when the admin switches it on. Atlassian's page says "Changes take effect immediately"; this test only had a connection made after the block. Also not verified: whether any Rovo setting outside the pages read stops the assistant's writes; whether an agent built in Rovo Studio with Atlassian's own write tools behaves like the default assistant; any plan other than this site's.
+
 ## Corrections to the build prompt
 
 1. **Resolver timeout.** The prompt says UI resolvers have 25 s. The limits page gives 25 s only for "UI modules invoked by Forge Remote" and does not state a figure for ordinary Custom UI resolvers. Treat 25 s as the working budget for approve-and-execute. Measured in Phase 3: approve and execute took 1.3 to 2.4 s.
@@ -563,7 +638,7 @@ Things on the site this test changed: on the development build, ledger entries 5
 
 1. **The bypass is real and easy to show.** Before the agent was selected, the same request typed to the default Rovo assistant wrote a comment to CLSD-6 directly (comment 84900), with no Clearance log entry. Two identical comments exist on the issue: one ungoverned, one through Clearance. This is the problem statement, reproducible on a clean site, and it belongs in the video.
 2. **The demo site's first project is Jira Service Management.** A comment created through the REST API there is public to the customer by default. Phase 2 must decide comment visibility for service projects (default to internal, or make it a policy match field). Later phases also need a Jira Software project for sprint, epic and release context.
-3. **Other Rovo guardrail apps are preinstalled on the demo site.** Connected apps lists `forge-rovo-guardrail-change` and `forge-rovo-guardrail-queues` (installed by Admin) alongside `clearance`. They look like Atlassian sample apps in a neighbouring problem space. Look at what they do before writing the Devpost story, so the pitch says how Clearance differs.
+3. **Other Rovo guardrail apps are preinstalled on the demo site.** Connected apps lists `forge-rovo-guardrail-change` and `forge-rovo-guardrail-queues` (installed by Admin) alongside `clearance`. They look like Atlassian sample apps in a neighbouring problem space. Look at what they do before writing the Devpost story, so the pitch says how Clearance differs. Seen on 15 Dec 2026 on its Connected apps page: `forge-rovo-guardrail-change` is version 2.0.0, vendor "Atlassian Solution Architects", installed on 11 Dec 2026 by the site's provisioning bot. What it does is still to be looked at (Fix 6).
 4. **The site URL and expiry.** `one-atlas-kqqs.atlassian.net`, provisioned with `forge site provision`, active until 13 Mar 2027, Rovo included.
 
 ## Not documented

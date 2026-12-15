@@ -337,21 +337,28 @@ function Connect() {
 
       <div className="ck-stack sm">
         <h3 className="ck-label">Let outside AI clients use the tools</h3>
-        <p className="ck-small ck-muted measure">Tools are closed to clients outside Atlassian until an organisation admin opens them, one by one.</p>
+        <p className="ck-small ck-muted measure">Tools are closed to clients outside Atlassian until an admin opens them. It is one switch for the whole app.</p>
         <ol className="ck-steps">
           <li>Open Atlassian Administration (admin.atlassian.com) and choose your organisation.</li>
           <li>Go to Apps, then Sites, and pick this site.</li>
-          <li>Open Connected apps and choose Clearance.</li>
-          <li>On the Tools tab, switch on the tools you want outside clients to reach.</li>
+          <li>Open Connected apps and choose View app details for Clearance.</li>
+          <li>On the Details tab, under Tools, find {'\u{201C}'}Expose tools to MCP-compatible apps{'\u{201D}'} and choose Enable tools.</li>
         </ol>
       </div>
 
       <div className="ck-stack sm">
-        <h3 className="ck-label">Make Clearance the only way to write</h3>
-        <p className="measure">
-          Clearance governs the calls that come through its own tools. An agent that also has another connector with write access to Jira can go around it. In each AI
-          client and in Atlassian Administration, switch off write access on other Jira connectors, and leave them read-only.
-        </p>
+        <h3 className="ck-label">What can go around Clearance</h3>
+        <p className="measure">Clearance governs the calls that come through its own tools, and nothing else. Two other ways for AI to write to Jira, and what an admin can do about each:</p>
+        <ul className="ck-stack sm">
+          <li className="measure">
+            <strong>Atlassian{'\u{2019}'}s own MCP server</strong>, which outside AI clients use. An organisation admin can block its write tools: Atlassian Administration, Connectors,
+            Atlassian MCP server, Permissions, Write, Block all toolsets, Save changes. Reading still works, and Clearance{'\u{2019}'}s tools are not affected.
+          </li>
+          <li className="measure">
+            <strong>The assistant built into Rovo chat.</strong> That setting does not reach it, and we know of no admin setting that does. It can still write to Jira when a person
+            accepts its suggestion, within that person{'\u{2019}'}s permissions, and Clearance does not see it. Ask people to use Clearance Operator for changes.
+          </li>
+        </ul>
       </div>
 
       <div className="ck-stack sm">

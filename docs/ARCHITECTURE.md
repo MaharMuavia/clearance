@@ -113,7 +113,7 @@ The content of a held change goes only to approvers and to the person who asked 
 
 ## What Clearance does not do
 
-- It governs its own tools. A write made through another connector does not pass through it. The deployment that makes it the control point is: switch off write access for other AI connectors with Atlassian's existing admin controls, and leave Clearance as the write path.
+- It governs its own tools. A write made another way does not pass through it. An organisation admin can block the write tools of Atlassian's own MCP server, and Clearance's tools keep working when they do. The assistant built into Rovo chat is not covered by that setting: it can still write to Jira when a person accepts its suggestion (tested 15 Dec 2026, `docs/VERIFIED.md`, "Fix 1").
 - It cannot identify which AI client is calling. The agent's name on an entry is self-reported, shown as such, and never used for a decision.
 - Between the last check of the issue and the write there is a window one API call wide, because Jira has no conditional write.
 - Transitions and created issues cannot be reverted. Comments, labels and field updates can, while their snapshot is kept (30 days by default).

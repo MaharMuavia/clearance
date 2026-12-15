@@ -26,9 +26,9 @@ Apps for Software Teams. Bonus: Best app with Atlassian MCP.
 
 Agents don't push to main. Why do they push to Jira?
 
-Software teams settled long ago how a change reaches something that matters: it is proposed, checked by rules, reviewed, merged, logged, and can be reverted. Then AI agents arrived, and in Jira we gave them a person's full write access with none of that. An admin can switch an AI connector's write access on or off, and that is all: nothing per tool, no review step, no undo, and a thin audit trail.
+Software teams settled long ago how a change reaches something that matters: it is proposed, checked by rules, reviewed, merged, logged, and can be reverted. Then AI agents arrived, and in Jira we gave them a person's full write access with none of that. An admin can allow or block an AI connector's write tools for a whole product, such as Jira. Nothing there looks at what a change says, or asks a second person. Rovo's own assistant asks the person in the chat to accept a change, and that is the only check I saw it get.
 
-Jira content is also an attack surface. Text hidden in an issue can steer an agent that reads it, and an agent can write hidden text that steers the next one. I showed this on my own test site: the default assistant wrote to an issue directly, with nothing in between.
+Jira content is also an attack surface. Text hidden in an issue can steer an agent that reads it, and an agent can write hidden text that steers the next one. I saw the first gap on my own test site: the default assistant added a comment to a service desk issue once I accepted its suggestion. The comment was visible to the customer, and no rule had looked at it.
 
 ## What it does
 
@@ -67,7 +67,7 @@ I checked every platform fact against the live documentation before relying on i
 - **Holds that outlive the agent.** The usual pattern is to hand the agent a token to redeem after approval. That fails as soon as the agent's session ends. Making approval itself execute meant binding the approval to a payload hash and to the issue's state, and running the write as the requester through impersonation.
 - **No transactions in Forge SQL.** The ledger and the hold lifecycle had to be correct with single statements only.
 - **Keeping the review board from being steered.** The examiners read attacker-controlled text. So they have no tools, their output is parsed against closed forms, every quote must be an exact substring of its source, and the Arbiter receives verdicts and counts but no text at all. A unit test plants a marker in every piece of untrusted text and checks that the Arbiter's prompt never contains it.
-- **Honest claims.** A hash chain does not stop someone rewriting the whole chain; a checkpoint kept elsewhere does. Clearance governs its own tools, not other connectors. Both are said in the app, where the claim is made.
+- **Honest claims.** A hash chain does not stop someone rewriting the whole chain; a checkpoint kept elsewhere does. And I had written that an admin could make Clearance the only way for AI to write to Jira. When I tested it, that was true for Atlassian's MCP server setting and false for the assistant in Rovo chat, so I corrected the claim in the app and here.
 - **Action descriptions are capped at 255 characters**, too short to tell an agent what to do when a change is held. Every tool result carries a `next` field with the instruction instead.
 
 **[REVIEW BOARD STATUS]** Forge bills model tokens to the app's developer with no free allowance. The review board is therefore off by default, with a token budget per review. It is built and unit-tested with the model call injected (bad output, invented quotes, timeouts, budget, the clamp). I have not yet run it against the live models, so I do not quote a cost per brief.
@@ -88,6 +88,7 @@ I checked every platform fact against the live documentation before relying on i
 
 ## What's next
 
+- Covering what goes around Clearance. The assistant built into Rovo chat can still write to Jira on its own, and no admin setting I found stops it. If Atlassian adds one, or lets an app see which writes an agent made, the ledger could record those too.
 - Linking issues and bulk changes as governed tools.
 - Splitting the chain walk across invocations for very large ledgers.
 - Live updates for the approvals queue.
@@ -101,7 +102,7 @@ Clearance is a Forge app for Jira. It uses these modules: `rovo:mcp`, `rovo:agen
 
 Clearance is built around Forge's `rovo:mcp` module. Its nine tools are served at the app's own MCP endpoint, so any MCP-compatible AI client can use them after an admin opens them in Atlassian Administration. Each call arrives with the signed-in person's identity and runs with their Jira permissions, through the same pipeline as a call from a Rovo agent.
 
-This turns MCP access to Jira from all-or-nothing into something a team can govern: per tool, per project, per issue type, with a human in the loop where the rules ask for one, and a ledger an auditor can query through the same protocol (`query-ledger`, `verify-chain`). The deployment story is plain: switch off write access for other AI connectors, and leave Clearance as the write path.
+This turns MCP access to Jira from all-or-nothing into something a team can govern: per tool, per project, per issue type, with a human in the loop where the rules ask for one, and a ledger an auditor can query through the same protocol (`query-ledger`, `verify-chain`). Clearance is the governed write path for every agent and MCP client you connect to it, plus the audit trail. An organisation admin can block the write tools of Atlassian's own MCP server, and Clearance's tools keep working when they do: I tested that live. What that setting does not cover is the assistant built into Rovo chat, and the app says so.
 
 Verified live: an outside MCP client connected to the endpoint, signed in through Atlassian, and made governed writes; a write it made was held and later rejected in Jira; and it read the ledger and verified the chain through the two audit tools.
 
@@ -117,4 +118,4 @@ Verified live: an outside MCP client connected to the endpoint, signed in throug
 8. The Agent activity panel on an issue.
 9. Rovo chat: Clearance Operator reporting a change on hold with its request id.
 10. Rovo chat: Clearance Auditor answering "what did agents change this week".
-11. Settings, Connect section: the MCP endpoint and "Make Clearance the only way to write".
+11. Settings, Connect section: the MCP endpoint and "What can go around Clearance".

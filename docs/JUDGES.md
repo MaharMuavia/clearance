@@ -95,11 +95,11 @@ Needs Rovo on the site. Open Rovo chat and pick an agent from the agent list.
 
 ### From an outside AI client (optional, the MCP bonus)
 
-The same tools are served at the app's MCP endpoint, shown with a copy button under **Settings > Connect**. Atlassian keeps them closed to outside clients until an admin opens them: **Atlassian Administration > Apps > Sites > your site > Connected apps > Clearance > Tools**. Then add the endpoint to any MCP client as a remote server and sign in with Atlassian. Every call runs as the person who signed in.
+The same tools are served at the app's MCP endpoint, shown with a copy button under **Settings > Connect**. Atlassian keeps them closed to outside clients until an admin opens them: **Atlassian Administration > Apps > Sites > your site > Connected apps > Clearance > View app details**, then under **Tools**, **Enable tools**. Then add the endpoint to any MCP client as a remote server and sign in with Atlassian. Every call runs as the person who signed in.
 
 ## Things to know
 
-- **Clearance governs its own tools.** It does not intercept writes made through other connectors. To make it the control point, switch off write access for other AI connectors and leave Clearance as the write path. The Connect section says the same.
+- **Clearance governs its own tools.** It does not see, or stop, writes made another way. For outside AI clients, an organisation admin can block the write tools of Atlassian's own MCP server (optional, and it affects the whole organisation: **Atlassian Administration > Connectors > Atlassian MCP server > Permissions > Write > Block all toolsets**); Clearance's tools keep working. The assistant built into Rovo chat is not covered by that setting and can still write to Jira when you accept its suggestion. The Connect section says the same.
 - **The review board is off by default.** When on, each held change is read by Forge-hosted AI models with no tools, and their brief is shown to the approver as advice. Forge bills every token to the app's developer, which is why an admin has to switch it on (**Settings > Review board**). Nothing the board says can approve, reject or change anything.
 - **Email to approvers** goes through Jira and needs an approvers group and outgoing mail switched on for the site. A hold never depends on it.
 - **The agent's name on an entry is self-reported** and shown that way. Forge does not tell an app which AI client is calling.

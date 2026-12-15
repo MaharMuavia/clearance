@@ -19,7 +19,12 @@ Agents advise; rules and people decide. No model output ever grants or executes 
 
 ## What it does not claim
 
-Clearance governs its own tools. It does not see writes made through other connectors. To make it the control point, switch off write access for other AI connectors with Atlassian's admin controls and leave Clearance as the write path. The Settings page says the same.
+Clearance is the governed write path for the agents and AI clients you connect to it. It does not see, or stop, writes made another way:
+
+- **Atlassian's own MCP server**, which outside AI clients use: an organisation admin can block its write tools (Atlassian Administration > Connectors > Atlassian MCP server > Permissions). Clearance's tools keep working.
+- **The assistant built into Rovo chat**: that setting does not reach it. Tested on 15 Dec 2026, it could still write to Jira once the user accepted its suggestion, and no admin setting that stops it is documented.
+
+The Settings page in the app says the same.
 
 ## Documents
 
