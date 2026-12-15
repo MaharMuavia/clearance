@@ -7,7 +7,6 @@ Copy each section into the matching Devpost field.
 > 1. Put the install link in the "Try it out" field. It is already in `docs/JUDGES.md`.
 > 2. Put the video link in the video field.
 > 3. Take the screenshots listed at the end.
-> 4. The last line under "Accomplishments" (clean-site install) is true only once the clean-site test in `docs/VERIFIED.md` ("Phase 7 exit test") has been run and passed. If it has not, delete that line.
 
 ## Name
 

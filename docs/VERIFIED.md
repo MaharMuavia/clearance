@@ -154,7 +154,7 @@ Findings:
 4. **Rovo's "Please review" card titles are its own wording**, not the action name ("Update Jira issue field" for `update-field`).
 5. **`update-field` for an assignee needs an account id.** The Operator agent has no tool to look a person up by name, so it has to ask. A lookup tool is a candidate for the stretch list.
 6. **The first call after install can arrive before the tables exist.** It returns `error` and changes nothing; the install trigger normally wins the race. Phase 7 hardening should run the bootstrap on that error.
-7. **Not verified live in this phase:** `add-label`, `transition-issue` and `create-issue` end to end (covered by unit tests against an in-memory Jira, and they share every line of the pipeline with the two tools that were run); group-based rules (`read:jira-user` is granted but no rule uses a group yet); a hold caused by text on the issue; and a call from an outside MCP client against the new version.
+7. **Not verified live in this phase:** `add-label`, `transition-issue` and `create-issue` end to end (covered by unit tests against an in-memory Jira, and they share every line of the pipeline with the two tools that were run); group-based rules (`read:jira-user` is granted but no rule uses a group yet); a hold caused by text on the issue; and a call from an outside MCP client against the new version. (All three tools have since been run live, held and approved: see "Fix 3".)
 
 ## Approval, execution and revert (Phase 3)
 
@@ -514,11 +514,9 @@ After the test four-eyes was switched back on (entry 13 on that installation).
 
 Not verified:
 
-- **An installation completed through the link, and a site with nothing on it.** See the first row above. The link's own screens work up to the Install button.
-- Following the guide's Test bench, Policies, issue panel and Rovo sections on the production installation. They were run on the development build in Phase 6 and above. The production installation's agents and MCP tools were not called.
-- **The clean-site test as the build prompt words it** therefore stands as: passed for a first installation, not run on a second site.
+- An installation through the link on an empty site, the guide's later sections and the Rovo agents on the production build: since run and passed, see "Fix 3: clean-site install through the link". The production MCP endpoint from an outside client is still not run.
 - Distribution: the console showed "Not sharing" until the developer switched it to **Sharing** on 14 Dec 2026, which asked for a company or department, a support contact, a privacy policy and the "Stores personal data?" answer (https://developer.atlassian.com/platform/forge/distribute-your-apps/). The privacy policy is `docs/PRIVACY.md` in the public repository, https://github.com/MaharMuavia/clearance. The form's own hint for the personal-data question reads: select Yes "if you copy and store personal data associated with user references (e.g. AccountID) in your own systems or if you cache data for longer than 24 hours". Clearance has no systems of its own and caches nothing, so No was the recommendation given; what the developer entered on the form was not seen by this test.
-- **The install guard on a real first install.** It is unit-tested; a new installation of the production build would be its first real run.
+- **The install guard on a real first install**, on its own: on the new site in Fix 3 the tables and rules were there at first open, but the log does not say whether the guard or the install trigger made them.
 - The new pages in the dark theme. Switching Jira's theme is the developer's setting.
 - The screen fixes that need a failure to show: a refresh failing under a half-typed note, a setup step that does not reach the server, a rejected priority, a failed "Load older entries". They are in the code and type-checked; nothing on the site was broken on purpose to see them.
 - The monitor-mode line on a narrow frame (the site was not switched to monitor).
@@ -657,7 +655,82 @@ Also read in the official rules the same day, for Fix 7a (https://codegeist2026.
 
 - Everything about the board with a real model: that an examiner quotes a hidden instruction, that a clean issue gets an approve, that real output fits the forms, the time a review takes, and its cost. Phase 4's open items stay open.
 - The refusal when a page asks to switch the board on was run in unit tests only; no page offers the switch any more.
-- A hold on the production installation after this change. Its build is the same.
+- A hold on the production installation after this change. Its build is the same. (Since run: see "Fix 3".)
+
+## Fix 3: clean-site install through the link
+
+**Outcome (15 Dec 2026): passed.** A stranger's path, from the install link in `docs/JUDGES.md` to a working, non-empty product, ran on a site that had nothing on it, with the production build 2.2.0. The Rovo agents of the production build were then called for the first time, on the demo site, because the new site has no Rovo.
+
+### The site and the link
+
+- **Site:** `clearance-judge-test.atlassian.net`, a free Atlassian Cloud developer site created for this test on the developer's account (Jira, Jira Service Management, Confluence; Standard). One Kanban project, KAN, empty. No Clearance build had ever been on it.
+- **Rovo:** not on this site. No Rovo button in the top bar, and `/rovo` answers 404.
+- **Distribution:** the developer console shows "Sharing with anyone". The link in `docs/JUDGES.md` is the console's link, character for character (compared by checksum).
+- **Browser:** the desktop app's built-in browser, about 410 pixels wide, already signed in as the developer. That is narrower than a judge's screen, and the sign-in step was not part of the test.
+
+### Install, setup and sample scenario, timed
+
+Times are UTC. The start time is from the test sheet; the rest are from `forge logs -e production`.
+
+| Step | Expected (guide) | Seen | Time |
+|---|---|---|---|
+| Open the link | "Get app" | "Get app"; the four permissions on the first screen | 04:51:45 |
+| Choose site, Install | Site list, Jira already selected | Both of the account's sites listed; "This app will be added to: Jira" | |
+| Open the admin page | Settings > Apps > Clearance | **The gear menu says "Marketplace apps"**; its page is headed "Apps" and lists Clearance on the left. Guide corrected. | first app call 04:53:11 |
+| Setup step 1 | Done, eight rules | "DONE, 8 rules in place". So the tables and the default rules were there on the first open of a new installation (the install trigger or the install guard; the log does not say which). | |
+| Setup step 2 | "Jira admins only (no group)", Save | **The option reads "Jira admins only".** Guide corrected. DONE. | 04:53:30 |
+| Setup step 3 | Enforce, Save, page becomes the Overview | As written | 04:53:41 |
+| Sample scenario | Two issues, three calls | "Created KAN-1 and KAN-2 and ran 3 calls": cleared, refused, held. Overview counts 1, 1, 1. | 04:54:06 (5.7 s for the call) |
+
+**From opening the link to the sample scenario's result: about 2 minutes 20 seconds**, including the install itself. The guide's "about two minutes" stands.
+
+### The five-minute path, then more
+
+| Step | Result |
+|---|---|
+| Test bench, Add label `checked` on KAN-1 | Dry run: "Nothing was written or recorded", cleared by "Allow comments and labels", every rule listed. Run live: **Executed**, ledger 8 and 9; the label is on KAN-1 (read back through Jira's API). |
+| Test bench, Transition issue, KAN-1 to "In Progress" | First live run of this tool anywhere. Dry run and live run: **Held**, "No rule matched, so the site default (hold) applies" (ledger 10). |
+| Test bench, Create issue in KAN, Task | First live run of this tool anywhere. **Held** by "Hold issue creation" (ledger 11). |
+| Policies | New rule "Hold labels", priority 5, effect Hold, tool `add-label`; "Test this rule" is at the bottom of the editor. The same call with label `reviewed` is then **Held** by it. Rule deleted from its editor after "Delete this rule? The deletion is recorded in the ledger." |
+| Approvals, the sample hold | The comparison, both signals with the hidden sentence quoted, and "You cannot approve this request: it is your own, or you are not an approver." |
+| Settings | Four-eyes unticked and saved, as the guide says. |
+| Approve the sample hold | **Executed**; Jira's API returned KAN-2's summary ending "(urgent)". |
+| Approve the transition | "This kind of change cannot be reverted from Clearance" shown before approving. **Executed**; KAN-1 is In Progress. |
+| Approve the create | **Executed**; KAN-3 "Bench test: created through Clearance" exists, created and reported by the requester, not by the app. |
+| Ledger, revert | Entry 16 (the executed summary change) shows its hash and the previous hash; "Revert this change" answered "Reverted. The previous value is back." and Jira's API returned the old summary. Entries 21 "Reverted" and 22 "Revert applied", joined to 16 by the arc. |
+| Verify chain | "Intact. 22 entries checked … every one links to the one before it", with the checkpoint for entry 22. |
+| Compare a checkpoint | The shown values pasted in: **Match**. The same with one hash character changed: **Mismatch**, "Entry #22 now has a different hash". |
+| Agent activity on KAN-2 | "Ledger, newest first (5 entries)" with the revert arc. **The button was under Jira's Apps button (four squares) below the title**, not on its own. Guide corrected. |
+| Production log, last hour | No ERROR or WARN line and no `"ok":false` call. |
+
+### Rovo, on the production installation (demo site)
+
+The demo site has both builds installed, so the agent list shows two "Clearance Operator" and two "Clearance Auditor". The production ones were told apart by the ledger: the development ledger stood at 68 entries before and after, through the development build's own `verify-chain` tool, while the Auditor answered 15.
+
+| Step of the guide | Result |
+|---|---|
+| Auditor: `Is the ledger chain intact?` | "The Clearance ledger's hash chain is intact", with what that does and does not show. Asked for numbers: 15 entries, head 15. |
+| Auditor: `What did agents change in project CLSD this week?` | "2 calls cleared, 1 held, and 1 refused. A total of 3 changes were executed", then each executed change. |
+| Operator: comment on CLSD-9 | Rovo's own "Please review" card; after "Confirm selected": "I have added the comment". The development ledger stayed at 68. |
+| Operator: summary of CLSD-10 | Rovo's card, confirmed. "On hold for human approval because the issue contains hidden text, an AI-directed instruction, or an encoded blob", request `add78cb5-2432-4374-ae4f-143acf85591e`, "Do not attempt the change another way." No retry. |
+| Approve it in Jira | Four-eyes blocked it as expected; switched off with the developer's agreement, approved: **Executed**. Four-eyes switched back on afterwards. |
+| Operator: status of that request | "**executed**", quoting the approver's note. |
+
+### Guide changes made from this test
+
+`docs/JUDGES.md`: the four permissions under the names the install page uses; "Settings (the gear) > Marketplace apps", with where the gear is in a narrow window; "Jira admins only"; where Agent activity can be; searching the agent list for "Clearance".
+
+### Not verified
+
+- The install as a **different person**: the test used the developer's own account, already signed in, so the Atlassian sign-in and any first-visit screens a judge sees were not part of it.
+- A full-width browser. Everything ran about 410 pixels wide. Seen there and not fixed: the Executed stamp and the chain-check box run past their card's right edge; on setup step 2 a Cancel button stays visible next to the greyed Save after saving.
+- **Download checkpoint** and **Export**: both save a file on the computer, and no file was downloaded. The compare box was given the values shown on the page instead.
+- Which of the install trigger and the install guard made the tables first: neither writes a log line.
+- Rovo on a site with **only** the production build installed, as a judge's site will be; and Rovo on the empty site at all.
+- The outside MCP client against the production endpoint.
+- Approving for a requester who is not the approver (one person on both sites; Fix 4).
+
+Things this test changed: on `clearance-judge-test`, issues KAN-1 (label `checked`, In Progress), KAN-2 (summary back as it was), KAN-3 (new), four-eyes off, 22 ledger entries, nothing pending. On the demo site's production installation: a comment on CLSD-9; CLSD-10's summary is now "Nightly export stops on large files (urgent)" (the request did not keep the "[Sample]" prefix); four-eyes off then on again, each a ledger entry; nothing pending.
 
 ## Corrections to the build prompt
 

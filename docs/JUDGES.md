@@ -13,11 +13,11 @@ Clearance is change control for AI agents in Jira. This page gets you from the i
 ## Install (about one minute)
 
 1. Open the install link above and click **Get app**.
-2. Choose your site in the list (it shows the sites you administer; Jira is already selected) and click **Install**. Clearance asks for four permissions, listed on that page:
-   - read and write Jira work, with permission to act as a user. This is what lets an approved change run as the person who asked for it, after their session has ended.
-   - read Jira users, to check group membership for rules and approvers.
-   - app storage, for the site's settings.
-3. In Jira, open **Settings (the gear) > Apps**, then **Clearance** in the left-hand list. This is the admin page, where all six screens are.
+2. Choose your site in the list (it shows the sites you administer; Jira is already selected) and click **Install**. The page lists the four permissions Clearance asks for:
+   - **View Jira issue data** and **Create and manage issues**: Clearance reads and writes Jira as a user. This is what lets an approved change run as the person who asked for it, after their session has ended.
+   - **View user profiles**: to check group membership for rules and approvers.
+   - **App Storage scope**: for the site's settings.
+3. In Jira, open **Settings (the gear) > Marketplace apps**. The page that opens is headed **Apps**; click **Clearance** in its left-hand list. This is the admin page, where all six screens are. (In a narrow window the gear is under the **…** button at the end of the top bar.)
 
 The app also adds **Apps > Clearance** to the main navigation (the page approvers use) and an **Agent activity** button on every issue.
 
@@ -25,7 +25,7 @@ The app also adds **Apps > Clearance** to the main navigation (the page approver
 
 You land on **Set up Clearance**. Step 1 is already done: eight default rules were added when the app was installed.
 
-1. **Choose who approves**: leave it at "Jira admins only (no group)" and click **Save**.
+1. **Choose who approves**: leave it at "Jira admins only" and click **Save**.
 2. **Enforce or monitor**: leave **Enforce** selected and click **Save**. The page turns into the Overview.
 3. Scroll to **Sample scenario** at the bottom, click **Create sample scenario**, pick a project, and click **Create the two issues and run three calls**.
 
@@ -76,11 +76,11 @@ Open **Ledger**.
 
 ### 4. On an issue
 
-Open either sample issue and click **Agent activity** (the button with the Clearance mark, near the top). The panel shows any change waiting on that issue and the issue's own ledger entries.
+Open either sample issue and click **Agent activity** (it has the Clearance mark; Jira may put it under the **Apps** button, the four squares just below the issue title). The panel shows any change waiting on that issue and the issue's own ledger entries.
 
 ## The Rovo path
 
-Needs Rovo on the site. Open Rovo chat and pick an agent from the agent list.
+Needs Rovo on the site. Open Rovo chat and pick an agent from the agent list (type `Clearance` in its search box).
 
 **Clearance Operator** makes changes, and only through Clearance.
 
