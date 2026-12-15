@@ -1,5 +1,24 @@
 # Clearance
 
+<p align="center">
+  <img src="docs/assets/banner.png" alt="Clearance: change control for AI agents in Jira. Every write through its tools is stamped cleared, held or refused, and recorded in a hash-chained ledger." width="100%">
+</p>
+
+<p align="center">
+  <a href="https://github.com/MaharMuavia/clearance/actions/workflows/check.yml"><img src="https://github.com/MaharMuavia/clearance/actions/workflows/check.yml/badge.svg" alt="check"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-15171a" alt="Licence: MIT"></a>
+  <img src="https://img.shields.io/badge/Atlassian%20Forge-Jira%20Cloud-0052cc" alt="Atlassian Forge, Jira Cloud">
+  <img src="https://img.shields.io/badge/Rovo-agents%20%2B%20MCP-6554c0" alt="Rovo agents and MCP">
+  <img src="https://img.shields.io/badge/Codegeist-2026-b86e00" alt="Codegeist 2026">
+</p>
+
+<p align="center">
+  <a href="docs/JUDGES.md"><b>Five-minute test path</b></a> &nbsp;·&nbsp;
+  <a href="docs/ARCHITECTURE.md"><b>Architecture</b></a> &nbsp;·&nbsp;
+  <a href="docs/VERIFIED.md"><b>What was verified</b></a> &nbsp;·&nbsp;
+  <a href="docs/PRIVACY.md"><b>Privacy</b></a>
+</p>
+
 **Change control for AI agents in Jira.** Agents don't push to main. Why do they push to Jira?
 
 Clearance is a Forge app for Jira Cloud. AI agents make their Jira changes through its tools, and every call is checked by rules, held for a person when the rules say so, executed on approval, and written to a tamper-evident ledger. Comments, labels and field changes can be reverted.
@@ -10,6 +29,32 @@ Built for Atlassian Codegeist 2026 (Apps for Software Teams; bonus prizes: Best 
 - **Video:** the YouTube link goes here once the demo is recorded.
 - **Screenshots:** to come.
 - **Docs:** [listed below](#documents).
+
+## Three verdicts
+
+The sample scenario in the app sends these three calls through the real pipeline:
+
+| The agent asks to… | Verdict | Why |
+|---|---|---|
+| Comment on a clean issue | ✅ **Cleared**, written at once | The rule "Allow comments and labels" |
+| Post a comment that contains an access key | ❌ **Refused**, nothing written | The payload carries a secret; a tainted payload is never written |
+| Change the summary of an issue with an instruction to AI hidden in white text | ⏸️ **Held** for a person | The issue carries hidden text addressed to an AI; a tainted target is held for a person |
+
+## How it works
+
+```mermaid
+flowchart LR
+  A[Rovo agent or<br/>outside AI client] --> T[Clearance tool]
+  T --> D[Detectors read the issue<br/>and the content to write]
+  D --> P{Rules}
+  P -->|cleared| W[Written to Jira<br/>as the user]
+  P -->|refused| X[Not written,<br/>agent told why]
+  P -->|held| H[Waits for a person]
+  H -->|approve| W
+  W --> L[(Hash-chained<br/>ledger)]
+  X --> L
+  H --> L
+```
 
 ## What it does
 
@@ -61,6 +106,8 @@ static/app/             The app's pages (admin page and global page share one bu
 static/issue-panel/     "Agent activity" on each issue
 test/                   Unit tests (vitest)
 parked/                 Code that is not in the app that ships (the AI review board's adapters)
+docs/assets/            The banner and its HTML source
+.github/workflows/      CI: npm run check on every push
 ```
 
 ## Develop
@@ -88,3 +135,7 @@ There are no environment variables and no secrets. The app calls no outside serv
 ## Costs
 
 This version calls no AI model, so installing it creates no model bill for anyone. The source contains an AI review board (`src/domain/board`, `src/pipeline/board.ts`, `parked/review-board`) that is unit-tested, has never been run against live models, and is locked off: Forge would bill its tokens to the app's developer for every site that installs the app. `src/domain/board/available.ts` says how to bring it back.
+
+## Licence
+
+[MIT](LICENSE). The bundled Mona Sans fonts are under the SIL Open Font License 1.1 ([static/ui-kit/fonts/OFL.txt](static/ui-kit/fonts/OFL.txt)).

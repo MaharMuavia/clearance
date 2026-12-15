@@ -35,6 +35,8 @@ The text for every field is in [../DEVPOST.md](../DEVPOST.md). Copy it section b
 | Re-time the captions and chapters to the recording | Claude | After the timings |
 | Put the video link in the README and DEVPOST.md | Claude | After the upload |
 | Take the 11 screenshots below | You | To do |
+| GitHub > the repo > **Settings** > General > **Social preview** > Edit > Upload an image: `docs/assets/social-preview.png`. It's the picture shown when the repo link is shared. GitHub has no API for this. | You | To do |
+| Add the best 2–3 screenshots to the README, under the banner | Claude | After they're taken |
 | Check each screenshot against the list | Claude | After they're taken |
 | Developer console > Distribution > Edit: set **Stores personal data?** to **Yes** (Fix 7b) | Claude, with your OK | Done 15 Dec 2026. Saving replaced the install link; the docs carry the new one. |
 | **Don't save the distribution controls again** before judging ends. Every save makes a new install link and the old one stops working. If you do save, send the new link so the docs and Devpost can be updated. | You | Standing rule |

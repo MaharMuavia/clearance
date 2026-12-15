@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Change control for AI agents in Jira (Forge app)",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "scripts": {
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
