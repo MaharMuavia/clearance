@@ -69,6 +69,7 @@ I checked every platform fact against the live documentation before relying on i
 ## Accomplishments
 
 - A hold created by an agent in Rovo is approved in Jira and executes with no further action by the agent.
+- Tested with two people: a change asked for by one and approved by another, a non-admin in the approvers group, was written in Jira as the person who asked while they were signed out. The server refused a self-approval, and refused the approvals queue to someone outside the group.
 - Editing the issue between the hold and the approval is caught: nothing is written and the approver reviews again.
 - The ledger verifies on the live site, and a tampered row is named by the verifier.
 - A separate security review of every resolver and tool before release found no critical hole. What it did find (ledger entries filed under the wrong project in two cases, a label an agent could fake, three small leaks of metadata) is fixed, with tests, and listed in `docs/VERIFIED.md`.

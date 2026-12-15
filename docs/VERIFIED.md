@@ -222,10 +222,10 @@ Findings:
 
 1. **The demo site has outgoing email switched off.** The app's notify call reached Jira and came back 403; the same call made from the browser as the signed-in admin returned `"Outgoing emails disabled."`. So the call works from Forge as far as Jira's own answer, and delivery of the email is **not verified**. No email was sent. It needs a site admin to turn outgoing email on (Jira settings > System > Outgoing mail), then one more hold.
 2. **Resolver context (keys only)**: `accountId`, `localId`, `cloudId`, `moduleKey`, `environmentId`, `environmentType`, `siteUrl`, `extension`, `userAccess`, `accountType`, `installContext`, `installation` (`license` and `jobId` are undefined in development). Identity is read from `context.accountId` and nowhere else.
-3. **Impersonation from a resolver works, but only the same-person case was run.** The site has one human user, so the approver and the requester were the same account: the write ran through `api.asUser(accountId)` inside the resolver and Jira attributes it to that user. Approving for a different, absent requester is covered by unit tests and not verified live. It needs a second user on the site.
+3. **Impersonation from a resolver works, but only the same-person case was run.** The site has one human user, so the approver and the requester were the same account: the write ran through `api.asUser(accountId)` inside the resolver and Jira attributes it to that user. Approving for a different, absent requester is covered by unit tests and not verified live. It needs a second user on the site. (Verified live in Fix 4.)
 4. **Approving a request whose target now already holds the asked value writes the same value again.** After `TARGET_CHANGED` the approver saw priority High and approved a request for High; Jira recorded no change. Harmless, and the ledger shows both rows; the page could say "already holds this value" in Phase 5.
 5. **Rovo offered "Can I get the approval link?" as a follow-up.** The tool result has no link today. The page URL is fixed per environment (`/jira/apps/{appId}/{environmentId}`), so a link can be added to the held result later without a new scope.
-6. **Not verified live in this phase**: delivery of the notification email (finding 1); approval by a second person, and with it server-side `SELF_APPROVAL` and `NOT_APPROVER` from a real second account (unit tests cover them; live, the page disabled the button for the requester); an approvers-group member who is not an admin; expiry of a real overdue request (the job ran and found none; the 72-hour expiry cannot be waited for, and unit tests cover it with a clock); double approval from two browsers at once (unit tests cover the conditional update, and Phase 1 proved the same pattern on the real database); revert of a comment and of a label; `SNAPSHOT_GONE`.
+6. **Not verified live in this phase**: delivery of the notification email (finding 1); approval by a second person, and with it server-side `SELF_APPROVAL` and `NOT_APPROVER` from a real second account (unit tests cover them; live, the page disabled the button for the requester); an approvers-group member who is not an admin; expiry of a real overdue request (the job ran and found none; the 72-hour expiry cannot be waited for, and unit tests cover it with a clock); double approval from two browsers at once (unit tests cover the conditional update, and Phase 1 proved the same pattern on the real database); revert of a comment and of a label; `SNAPSHOT_GONE`. Fix 4 closed the second-person approval, `SELF_APPROVAL` from the server, the non-admin group member, `NOT_APPROVER` on the read path, and the comment and label reverts; email delivery, expiry, the double approval and `SNAPSHOT_GONE` are still open.
 
 ## Review board (Phase 4)
 
@@ -728,9 +728,51 @@ The demo site has both builds installed, so the agent list shows two "Clearance 
 - Which of the install trigger and the install guard made the tables first: neither writes a log line.
 - Rovo on a site with **only** the production build installed, as a judge's site will be; and Rovo on the empty site at all.
 - The outside MCP client against the production endpoint.
-- Approving for a requester who is not the approver (one person on both sites; Fix 4).
+- Approving for a requester who is not the approver (one person on both sites). Done in Fix 4.
 
 Things this test changed: on `clearance-judge-test`, issues KAN-1 (label `checked`, In Progress), KAN-2 (summary back as it was), KAN-3 (new), four-eyes off, 22 ledger entries, nothing pending. On the demo site's production installation: a comment on CLSD-9; CLSD-10's summary is now "Nightly export stops on large files (urgent)" (the request did not keep the "[Sample]" prefix); four-eyes off then on again, each a ledger entry; nothing pending.
+
+## Fix 4: two-person approval
+
+Run on 15 Dec 2026 on `one-atlas-kqqs.atlassian.net`, **production** installation, version 2.2.0, four-eyes **on** throughout. Times are UTC, taken from Jira (changelog, comment dates) and from the production log (`forge logs -e production`), which agree with each other. The browser's own clock ran about 88 s ahead of both; where a time below came from the browser it has been corrected by that amount.
+
+**Outcome.** A change asked for by one person and approved by another executes in Jira **as the person who asked**, also when that person is signed out. The server refuses self-approval and refuses a non-member, whatever the page shows. A comment and a label written through Clearance revert cleanly.
+
+### The two people
+
+- **A**: the developer's account, a Jira admin. Makes every request, through the Clearance Operator agent in Rovo Chat (the production agent).
+- **B**: a second account the developer controls. Jira access with the ordinary **User** role (Atlassian Administration > the user > Apps), not an admin of anything. B used a private window of the developer's own browser; A used the browser pane.
+- Group **`clearance-approvers`** created in Atlassian Administration > Directory > Groups, with B as its only member, and chosen as the approvers group in Clearance **Settings > Approvals** (ledger entry 23). Jira's API returned B in the group and B's application role as `jira-software`.
+
+### Results
+
+| Test | What was done | Result |
+|---|---|---|
+| a, first run | A asked the Operator to change CLSD-9's summary; held by the site default (request `809766c1-5b1e-4183-ad3f-104edcd0dd57`, entry 24). B opened it from **Apps > Clearance**, wrote a note and clicked **Approve and execute** (05:53:14). A was **still signed in** during this run. | `EXECUTED` in 2.3 s, entries 34 approval and 35 execution. Jira's changelog: summary changed at 05:53:13, **author A** (A's account id), not B and not the app. The request page says "Decided by" B with B's note. |
+| a, second run (absent requester) | Request `65940c53-99db-4acf-84cc-377749872879` (A, CLSD-7 summary, held, entry 33). The developer signed A out of the browser pane, then B approved (05:56:08). | `EXECUTED` in 1.8 s, entries 36 and 37. Changelog: summary changed at 05:56:07, **author A**. About 17 s after the write the pane was still on the Atlassian login page (`id.atlassian.com/login`); the developer reports signing A out before B clicked and signing back in afterwards. |
+| b | With A signed in, the page's own resolver request was recorded in the browser and sent again with the `approve` call for A's own request `809766c1-...`. No production code involved. | The server answered `SELF_APPROVAL`, "You cannot approve your own request. Someone else has to.", status still `pending`, `ledger: []`; the production log has the same line (05:30:50). On the page the Approve button is disabled for A. |
+| c | B removed from `clearance-approvers` through Jira's API (about 05:37:51). B's open request page refreshed itself. | The page showed "Not for your role: Only Jira admins and members of the approvers group can see this." That sentence is the **server's** `NOT_APPROVER` refusal (`src/resolvers/views.ts`); the production log shows `listApprovals` refused with `NOT_APPROVER` twice for B (05:48:18, 05:49:24). Nothing was written to CLSD-9. B was added back (05:51:26). |
+| e | The Operator added a comment ("Fix 4 revert test: ...") and the label `fix4-revert-test` to CLSD-9. Both cleared by rule and executed (entries 25 to 28). The comment's author in Jira is A. Both reverted from the Ledger. | Comment revert: entries 29 and 30; Jira then answered **404** for comment 84944. Label revert: entries 31 and 32; CLSD-9's labels are back to `clearance-sample` alone. |
+
+The notify email on each hold (step f below): the log has `notified: false, notifyError: "HTTP_403"` for both holds made with the group set (05:29:08, 05:35:39). Outgoing mail is still off on the site, so this is Jira's "Outgoing emails disabled", as in Phase 3.
+
+### Phase 3 items this closes
+
+From Phase 3 finding 6 and finding 3: approval by a second person; impersonation for a different, absent requester; server-side `SELF_APPROVAL` from a real call; an approvers-group member who is not an admin; revert of a comment and of a label. `NOT_APPROVER` from the server for a real non-member is closed for the read path (see below).
+
+### Not verified
+
+- **`NOT_APPROVER` on the approve call itself.** Once B left the group, the page no longer offered the Approve button, so the approve call by a non-member was not sent. The server refused B's list call with `NOT_APPROVER`, and the approve path runs the same role check (`loadRole` in `src/pipeline/decide-request.ts`), but that one call was not made live. Unit tests cover it.
+- **d, two approvals at the same moment.** Not run. With four-eyes on, only B could approve A's request, so two approvers at once needs four-eyes off for the test; switching it off was not done. Unit tests cover the conditional update, and Phase 1 proved the same pattern on the real database.
+- **f, delivery of the notify email.** Outgoing mail was not turned on; no email was sent.
+- The exact moment A was signed out in the second run of a: it was not logged. What is known is the developer's report and the login page about 17 s after the write.
+- Expiry of a real overdue request and `SNAPSHOT_GONE` (still open from Phase 3).
+
+### Seen and not fixed
+
+- On an executed request, **The change** still labels the old value "NOW" and the new value "AFTER APPROVAL", although Jira now holds the new value.
+
+Things this test changed on the demo site: B has Jira User access; group `clearance-approvers` exists with B in it and is the approvers group of the production installation; CLSD-9's summary ends "(two-person test)" and CLSD-7's ends "(concurrency test)"; the CLSD-9 comment and label were added and reverted; ledger entries 23 to 37; four-eyes on; nothing pending.
 
 ## Corrections to the build prompt
 
