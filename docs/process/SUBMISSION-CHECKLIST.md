@@ -38,7 +38,7 @@ The text for every field is in [../DEVPOST.md](../DEVPOST.md). Copy it section b
 | Check each screenshot against the list | Claude | After they're taken |
 | Developer console > Distribution > Edit: set **Stores personal data?** to **Yes** (Fix 7b) | Claude, with your OK | Done 15 Dec 2026. Saving replaced the install link; the docs carry the new one. |
 | **Don't save the distribution controls again** before judging ends. Every save makes a new install link and the old one stops working. If you do save, send the new link so the docs and Devpost can be updated. | You | Standing rule |
-| Optional: check the app's pages in Jira's dark theme (profile picture > Theme > Dark, then back) | You | To do |
+| Optional: check the app's pages in Jira's dark theme | Claude | Done 15 Dec 2026: all pages readable; the theme is back on Light |
 | Decide about the name: "Clearance for Jira (Permission Audit & Access Review)" is already on the Marketplace | You | To decide |
 | Delete the "Before submitting" block at the top of DEVPOST.md | Claude | After the video and screenshots |
 | Final commit and push, then tag `codegeist-2026-submission` | Claude | After the block is deleted |

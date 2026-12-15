@@ -988,6 +988,15 @@ Saving cleared the **Install this app onto** selection, and with it the installa
 
 Lesson for the checklist: **any save of the distribution controls replaces the install link.** After a save, the link in the docs and on Devpost has to be replaced too.
 
+**Dark theme** (production, `one-atlas-kqqs`, the Jira theme set to Dark under profile > Theme): Home, Approvals (pending and decided), an executed request, Ledger with the entry drawer, Policies, Test bench and Settings including Connect all switched to dark with readable text, badges and chart. One cosmetic point: the dimmed area behind the ledger drawer turns lighter grey rather than darker. The theme was set back to Light afterwards.
+
+**Two near-simultaneous appends** (development, `one-atlas-kqqs`). The ledger stood at 110 entries, intact. The Test bench was opened in two browser tabs, each armed with a live Add comment on CLSD-9, and the two confirmations were clicked back to back with no pause.
+- Both runs were cleared and executed: one wrote #111–112, the other #113–114.
+- Verify chain: intact, 114 entries, no gap and no duplicate.
+- Both comments were then reverted from the ledger (#115–118). Chain intact at 118.
+
+What this does **not** show: the two runs' entries did not interleave, so either they did not overlap on the server or one insert lost the race and retried. The app does not log retries, so whether a collision happened here is unknown. The retry path itself was exercised live in the Phase 1 self-test: 8 writers in one invocation against Forge SQL, 5 of which retried. This was the first test with two separate invocations, and it left no gap or duplicate.
+
 The claims were aligned across the docs. These went further than the records support, and were softened:
 - **Tagline:** "every agent write is … revertible" became "every write through its tools is …". Transitions and created issues can't be reverted, and writes made another way aren't seen. The README and ARCHITECTURE.md opening lines were corrected the same way.
 - **"even if the agent stopped running hours ago"** became "even after the agent has stopped and that person has signed out". Fix 4 is what was tested; a gap of hours was not.
