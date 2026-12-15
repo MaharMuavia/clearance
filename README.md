@@ -34,7 +34,8 @@ The Settings page in the app says the same.
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How it works, with one diagram |
 | [docs/VERIFIED.md](docs/VERIFIED.md) | Every platform fact checked against the live docs, and every live test with its result, including what was not verified |
 | [docs/DEVPOST.md](docs/DEVPOST.md) | The submission text |
-| [docs/VIDEO.md](docs/VIDEO.md) | The demo video script |
+| [docs/VIDEO.md](docs/VIDEO.md) | The demo video script, recording checklist and YouTube text |
+| [docs/video-captions.srt](docs/video-captions.srt) | Captions for the demo video |
 | [docs/PRIVACY.md](docs/PRIVACY.md) | What the app stores, where, and for how long |
 
 ## Repository layout

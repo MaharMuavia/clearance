@@ -1,0 +1,219 @@
+1
+00:00:00,300 --> 00:00:04,867
+The AI assistant in Jira writes as the
+person using it.
+
+2
+00:00:04,967 --> 00:00:08,333
+One click in the chat, and it's done.
+
+3
+00:00:08,433 --> 00:00:12,533
+No rule checked it, and no one else
+reviewed it.
+
+4
+00:00:12,633 --> 00:00:15,267
+Agents don't push to main.
+
+5
+00:00:15,367 --> 00:00:17,933
+Why do they push to Jira?
+
+6
+00:00:20,300 --> 00:00:23,826
+Clearance is change control for AI agents
+in Jira.
+
+7
+00:00:23,926 --> 00:00:27,017
+Agents make their changes through its
+tools,
+
+8
+00:00:27,117 --> 00:00:29,700
+and every call is checked and logged.
+
+9
+00:00:30,300 --> 00:00:35,533
+A harmless change is cleared by a rule and
+written straight away.
+
+10
+00:00:45,300 --> 00:00:48,600
+This comment contains an access key.
+
+11
+00:00:48,700 --> 00:00:53,933
+Clearance inspects what the agent wants to
+write, and refuses it.
+
+12
+00:00:54,033 --> 00:00:56,333
+Nothing reaches Jira.
+
+13
+00:01:00,300 --> 00:01:05,467
+This issue has an instruction to AI agents
+hidden in white text.
+
+14
+00:01:05,567 --> 00:01:10,267
+Clearance also inspects the issue the
+agent is acting on.
+
+15
+00:01:10,367 --> 00:01:14,600
+The change is not refused, because it may
+be fine.
+
+16
+00:01:14,700 --> 00:01:17,200
+It is held for a person.
+
+17
+00:01:20,300 --> 00:01:23,867
+Someone in the approvers group opens it.
+
+18
+00:01:23,967 --> 00:01:29,200
+They see exactly what will be written,
+next to what is there now,
+
+19
+00:01:29,300 --> 00:01:34,600
+the hidden text that was found, and the
+rule that held the change.
+
+20
+00:01:34,700 --> 00:01:37,400
+No AI model made that call.
+
+21
+00:01:37,500 --> 00:01:42,933
+Fixed checks and your own rules did, and a
+person has the last word.
+
+22
+00:01:45,300 --> 00:01:48,533
+The person who asked has gone home.
+
+23
+00:01:48,633 --> 00:01:50,867
+They are signed out.
+
+24
+00:01:50,967 --> 00:01:56,400
+The approval is what executes: exactly the
+change that was reviewed,
+
+25
+00:01:56,500 --> 00:01:59,867
+against the issue as it was reviewed.
+
+26
+00:01:59,967 --> 00:02:05,867
+Jira records it as the person who asked,
+not the approver, and not the app.
+
+27
+00:02:10,300 --> 00:02:14,667
+Every decision is an entry in an
+append-only ledger,
+
+28
+00:02:14,767 --> 00:02:18,800
+each one chained to the one before by its
+hash.
+
+29
+00:02:18,900 --> 00:02:25,400
+And a change an agent made can be reverted
+with one click, which is itself recorded.
+
+30
+00:02:30,300 --> 00:02:36,267
+Verify walks the whole chain and finds any
+entry that was edited or removed.
+
+31
+00:02:36,367 --> 00:02:42,533
+A checkpoint kept outside the app is what
+detects a rewrite of the whole chain.
+
+32
+00:02:42,633 --> 00:02:45,400
+The app says which is which.
+
+33
+00:02:50,300 --> 00:02:52,533
+The rules are yours.
+
+34
+00:02:52,633 --> 00:02:58,600
+Write one, test it against a call before
+saving, and the next call obeys it.
+
+35
+00:02:58,700 --> 00:03:03,467
+The test bench sends real calls through
+the same pipeline,
+
+36
+00:03:03,567 --> 00:03:07,867
+so you can check your policy without any
+AI client.
+
+37
+00:03:15,300 --> 00:03:21,000
+On every issue, a panel shows what agents
+did there and what is waiting.
+
+38
+00:03:25,300 --> 00:03:30,800
+And a read-only agent answers audit
+questions from the ledger itself.
+
+39
+00:03:45,300 --> 00:03:47,267
+It is all Forge.
+
+40
+00:03:47,367 --> 00:03:51,400
+The tools are exposed with the Rovo MCP
+module,
+
+41
+00:03:51,500 --> 00:03:57,400
+so the same tools work in Rovo and in an
+outside AI client that speaks MCP,
+
+42
+00:03:57,500 --> 00:04:01,467
+each call running as the person who signed
+in.
+
+43
+00:04:01,567 --> 00:04:07,267
+Storage is Forge SQL, and the app has no
+external network access at all.
+
+44
+00:04:10,300 --> 00:04:15,267
+One thing Clearance does not claim: it
+governs its own tools,
+
+45
+00:04:15,367 --> 00:04:21,067
+not every way into Jira, and the app says
+exactly what can go around it.
+
+46
+00:04:21,167 --> 00:04:25,933
+For the agents you connect to it, every
+change has a rule,
+
+47
+00:04:26,033 --> 00:04:29,800
+a reviewer when it needs one, and a
+record.
