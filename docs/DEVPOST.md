@@ -28,6 +28,8 @@ Software teams settled long ago how a change reaches something that matters: it 
 
 Jira content is also an attack surface. Text hidden in an issue can steer an agent that reads it, and an agent can write hidden text that steers the next one. I saw the first gap on my own test site: the default assistant added a comment to a service desk issue once I accepted its suggestion. The comment was visible to the customer, and no rule had looked at it.
 
+**How this differs from what exists.** Atlassian already has real controls. Rovo Chat asks the user to confirm a change, an admin can block write access for Atlassian's MCP server, and the audit log records which MCP tool ran, and by whom. None of these checks the content against rules, asks a second person, or undoes a change. The two guardrail apps preinstalled on my test site, `forge-rovo-guardrail-change` and `forge-rovo-guardrail-queues`, are read-only advisors assessing change types and queue definitions. Clearance adds the missing steps for agents that use its tools: detectors and rules check each change, a held change waits for another person, their approval writes it, a hash-chained ledger records it, and comments, labels and fields can be reverted.
+
 ## What it does
 
 Clearance gives agents a set of Jira write tools and puts every call through change control.

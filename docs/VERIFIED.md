@@ -774,6 +774,79 @@ From Phase 3 finding 6 and finding 3: approval by a second person; impersonation
 
 Things this test changed on the demo site: B has Jira User access; group `clearance-approvers` exists with B in it and is the approvers group of the production installation; CLSD-9's summary ends "(two-person test)" and CLSD-7's ends "(concurrency test)"; the CLSD-9 comment and label were added and reverted; ledger entries 23 to 37; four-eyes on; nothing pending.
 
+## Fix 6: how Clearance differs from what exists
+
+Researched on 15 Dec 2026. Finding 3 below asked what the two preinstalled guardrail apps do. The answer: **they don't overlap with Clearance.** They are read-only advisor agents. Neither one writes to Jira, holds a change, or governs another agent.
+
+### 6a. The two guardrail apps
+
+| | `forge-rovo-guardrail-change` | `forge-rovo-guardrail-queues` |
+|---|---|---|
+| Seen on the demo site (Connected apps > app > Details and Authorization, 15 Dec 2026) | Version 2.0.0, "Up to date". Vendor "Atlassian Solution Architects". Installed 11 Dec 2026 by `provision-fy26-5-bot`, method Manual. Authorization lists one permission, "View Jira issue data". | Same vendor, version, installer and date. Description "Assess the quality of JSM queue definitions with Rovo". Authorization: "View Jira issue data" only. |
+| Public source | https://github.com/ibuchanan/forge-rovo-guardrail-change, Apache-2.0, created 15 Sep 2025, last pushed 7 Dec 2025. The author's GitHub profile gives the company as Atlassian. | https://github.com/ibuchanan/forge-rovo-guardrail-queues, Apache-2.0, created 4 Sep 2025, last pushed 5 Sep 2025. Same author. |
+| Modules (from `manifest.yml` on GitHub) | One `rovo:agent`, "ITSM Change Guardrail". Three `action`s, all `actionVerb: GET`: `fetch-change-content`, `fetch-meta`, and `log-assessment`, which writes the result to the Forge logs. Also a lifecycle `trigger` and a `webtrigger`. | One `rovo:agent`, "JSM Queue Guardrail Agent". `action`s `fetch-queues` and `list-queries`, both `GET`. Same lifecycle trigger and webtrigger. |
+| Scopes (manifest) | `read:jira-work`, `read:chat:rovo` | `read:servicedesk-request`, `read:jira-work`, `read:chat:rovo` |
+| What it does (README) | The agent reads a change request and says which of ITIL's three types it is (standard, normal, emergency). The aim is to move more changes onto the standard path. | The agent reads the JQL of a service desk's queues and assesses them as a set. By default it returns a pass/fail JSON result, so Jira Automation can use it. |
+
+Not verified: that the installed 2.0.0 builds match the GitHub source. The app ids in the repos (`fbad7f54-…`, `8fb10a64-…`) could not be compared with the installed apps, because the admin page shows a different id. The installed permissions do match the manifests' read-only scopes.
+
+### 6b. What Atlassian has shipped or announced for governing AI writes
+
+Only Atlassian's own pages are listed. Where a page was read only through a search summary, the table says so.
+
+| What | Date | Source | What it does and does not do |
+|---|---|---|---|
+| Confirmation card in Rovo Chat | Live on 13 Dec 2026 (go/no-go item 5); doc undated | https://support.atlassian.com/rovo/docs/agent-actions/ | The agent asks for confirmation "before executing consequential tools that may mutate data". The person confirming is the person in the chat. Fix 1 saw the default assistant's card ("Accept all") lead straight to a customer-visible comment. |
+| Atlassian MCP server, Permissions tab (Read, Write, Search, Delete, Manage, per toolset) | Doc read 14 Dec 2026; screen seen 15 Dec 2026 (Fix 1) | https://support.atlassian.com/security-and-access-policies/docs/configure-atlassian-mcp-server-permissions/ | An organisation can block write for Atlassian's own MCP server, or for one product. It covers only Atlassian's 17 toolsets, not a Forge app's tools, and it does not look at what a change says. |
+| MCP tool invocation logging, all tiers | Doc undated, read through a fetch tool on 15 Dec 2026 | https://support.atlassian.com/security-and-access-policies/docs/monitor-atlassian-rovo-mcp-server-activity | "Every time a tool is used through the Atlassian MCP server, an event is recorded", with "the tool name, action, and user". The page doesn't say the change's content is recorded. |
+| "AI governance built in" (blog) | 14 Aug 2026 | https://www.atlassian.com/blog/rovo/ai-governance-built-in | Lists audit logs ("a traceable record of agent actions and what ran"), MCP tool controls, and agent permissions (who may build agents). Agent identities are marked "Coming soon". No approval step by a second person, revert or tamper-evidence is described. |
+| Agent identity and safe automation (Rovo Studio) | Doc undated | https://support.atlassian.com/studio/docs/best-practices-to-automate-agents-safely/ | An agent can run as the user's account or as its own account, and actions are logged against that identity. In interactive use "there's always a human in the loop", the user. For prompt injection it suggests instructions in the agent's prompt, and says "There is no guarantee that the agent will follow them." |
+| "Invoked Rovo agent" audit event, Guard Premium | Aug 2026, per a search summary | Atlassian Community: https://community.atlassian.com/forums/Rovo-articles/What-s-New-in-Rovo-Agents-Your-Bi-Monthly-Update/ba-p/3271694 | Read only through a search summary, so not relied on. It reportedly records who invoked an agent, the surface and the tools used. |
+
+Not read: the bodies of two Atlassian Community posts, "Team US '26: Scale confidently with new AI trust and governance controls" and "What's new and next: Upcoming capabilities to securely scale Rovo". The fetch returned only their titles. Neither audit event was looked for in the demo site's audit log.
+
+### 6c. A third-party app in the same space
+
+Searching for approval of Rovo agent actions also found **CogniRunner** by LeanZero SRL, a paid Forge app on the Marketplace (version 7.75.0, 1 Dec 2026). **Every fact here comes from the vendor's own pages**, read on 15 Dec 2026, and none was checked live:
+
+- https://marketplace.atlassian.com/apps/298437877/cognirunner?hosting=cloud
+- https://leanzero.net/blog/rovo-agent-permissions-cognirunner-approvals, dated 4 Oct 2026
+- https://leanzero.net/portfolio/cognirunner
+
+It overlaps with Clearance more than the guardrail apps do:
+- AI and rule-based validators block workflow transitions, whether a person or an AI agent makes them.
+- Its own administrator agents hold delete, configuration and identity calls "Waiting for your approval". A Jira admin approves, and the approved request is then run.
+- It keeps an audit log.
+
+It differs on the points Clearance is built around:
+- The blog says "It isn't a gate on every write".
+- "It never undoes a delete", and the pages describe no revert of agent changes.
+- No hash chain or tamper-evidence is described.
+- No detection of hidden text or prompt injection is described.
+- The pages don't say the approver must be someone other than the requester.
+- Many of its checks call an LLM.
+
+### 6d. Comparison
+
+| | Clearance | Guardrail apps (both) | Atlassian, built in | CogniRunner (vendor's claims) |
+|---|---|---|---|---|
+| What it intercepts | Every call to its five write tools, from Rovo agents and outside MCP clients | Nothing. They read and advise. | Rovo Chat: the user's own confirmation. MCP server: whole toolsets allowed or blocked. | Workflow transitions, and its own agents' destructive and admin calls |
+| Holds for a person | Yes, by rule, with an approvers group and four-eyes (Fix 4) | No | No second person. The confirming user is the requester. | Yes, for its agents' destructive calls (a Jira admin) |
+| Approval executes | Yes, as the requester, bound to the payload and the issue's state (Phase 3, Fix 4) | n/a | n/a | Yes, for held agent calls (mechanics not described) |
+| Tamper-evident ledger | Hash chain, verify, checkpoints (Phases 1 and 6) | No. Results go to the Forge logs. | Audit log events: tool, action and user. No content and no tamper-evidence described. | An audit log. No tamper-evidence described. |
+| Revert | One click, for comments, labels and fields (Phase 3, Fix 4 e) | No | None described | "It never undoes a delete" |
+| Detectors, both directions | Deterministic checks of the target issue and the payload (Phase 2, Fix 3) | No | Prompt-level advice only, "no guarantee" | Rules can reject transitions whose fields contain secrets or PII. Hidden text and injection are not mentioned. |
+| Outside MCP clients | Yes (go/no-go item 2) | No | The MCP server's own controls | Not clear |
+| Runs on Atlassian | Eligible (Fix 2, production 2.2.0) | Not checked. The manifests declare no remotes or egress. | n/a | Not checked |
+| Uses an LLM to decide | No | Yes. The agent is the assessor. | n/a | Partly |
+
+**What Clearance does not do,** stated the same way as in the Devpost text: it does not stop Rovo's default assistant or anything else that writes without calling its tools (Fix 1).
+
+### What changed
+
+- DEVPOST.md, Inspiration: a paragraph "How this differs from what exists", 120 words, that names only Atlassian's own features and the guardrail apps.
+- Finding 3 below now points here.
+
 ## Corrections to the build prompt
 
 1. **Resolver timeout.** The prompt says UI resolvers have 25 s. The limits page gives 25 s only for "UI modules invoked by Forge Remote" and does not state a figure for ordinary Custom UI resolvers. Treat 25 s as the working budget for approve-and-execute. Measured in Phase 3: approve and execute took 1.3 to 2.4 s.
@@ -811,7 +884,7 @@ Things this test changed on the demo site: B has Jira User access; group `cleara
 
 1. **The bypass is real and easy to show.** Before the agent was selected, the same request typed to the default Rovo assistant wrote a comment to CLSD-6 directly (comment 84900), with no Clearance log entry. Two identical comments exist on the issue: one ungoverned, one through Clearance. This is the problem statement, reproducible on a clean site, and it belongs in the video.
 2. **The demo site's first project is Jira Service Management.** A comment created through the REST API there is public to the customer by default. Phase 2 must decide comment visibility for service projects (default to internal, or make it a policy match field). Later phases also need a Jira Software project for sprint, epic and release context.
-3. **Other Rovo guardrail apps are preinstalled on the demo site.** Connected apps lists `forge-rovo-guardrail-change` and `forge-rovo-guardrail-queues` (installed by Admin) alongside `clearance`. They look like Atlassian sample apps in a neighbouring problem space. Look at what they do before writing the Devpost story, so the pitch says how Clearance differs. Seen on 15 Dec 2026 on its Connected apps page: `forge-rovo-guardrail-change` is version 2.0.0, vendor "Atlassian Solution Architects", installed on 11 Dec 2026 by the site's provisioning bot. What it does is still to be looked at (Fix 6).
+3. **Other Rovo guardrail apps are preinstalled on the demo site.** Connected apps lists `forge-rovo-guardrail-change` and `forge-rovo-guardrail-queues` (installed by Admin) alongside `clearance`. They look like Atlassian sample apps in a neighbouring problem space. Look at what they do before writing the Devpost story, so the pitch says how Clearance differs. Seen on 15 Dec 2026 on its Connected apps page: `forge-rovo-guardrail-change` is version 2.0.0, vendor "Atlassian Solution Architects", installed on 11 Dec 2026 by the site's provisioning bot. Looked at in Fix 6: both are read-only advisor agents and don't overlap with Clearance.
 4. **The site URL and expiry.** `one-atlas-kqqs.atlassian.net`, provisioned with `forge site provision`, active until 13 Mar 2027, Rovo included.
 
 ## Not documented
