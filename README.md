@@ -4,7 +4,12 @@
 
 Clearance is a Forge app for Jira Cloud. AI agents make their Jira changes through its tools, and every call is checked by rules, held for a person when the rules say so, executed on approval, written to a tamper-evident ledger, and can be reverted.
 
-Built for Atlassian Codegeist 2026 (Apps for Software Teams; Best app with Atlassian MCP).
+Built for Atlassian Codegeist 2026 (Apps for Software Teams; bonus prizes: Best app with Atlassian MCP, Best Agents).
+
+- **Install:** [Install Clearance on your Jira site](https://developer.atlassian.com/console/install/f67ba2d4-411d-492e-9b89-c84f2c4f155d?signature=AYABeOlYzr0LCmmY9AsgLfmkijoAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBMB49XyG8DkR7IrsUMsFtjgAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDIEVs5m0kvclpPivSAIBEIA7EB8fy25pA7%2BQW7DAx43D3U17LoxK8%2Bi094ojPPetoPlR2b6iUkLRmWdU%2B0zWzt7DCTR34L9Lrskb4zsAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgHbpMFiuogs60dtdTIWQpEQAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMe%2Fd77CCjglDdw3gMAgEQgDtpHbUEuBrz%2FI%2F7r7muhVlnq5q1TFRDZlH2SjH5vt7G2NJ8YlVeWneKxJv89no8r0xICCewAXJsmudOvQAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAaspbcicDBjeUpp7djlkLTAAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAxnHlgpl9IcAsJSCq8CARCAO5x%2FmKVtwbqn4v4wJtQLabHiWkNfDFN77voGZZkoOUfLMFsRY8wjDgLV8WRyUiYdccVf1qDoo7Ns2hYDAgAAAAAMAAAQAAAAAAAAAAAAAAAAAG6R4jcc4hWvz2m2yJlbacD%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADKl1%2BCc9vEHXAW3tJ2B89IVsgk%2BcRh%2BpFgfAweMJk4dBN%2BPMjY8TaRZaRQxv54KGBxXwLYB32mI9V1OyL9G4w1Srd0%3D&product=jira), then follow the [five-minute test path](docs/JUDGES.md).
+- **Video:** the YouTube link goes here once the demo is recorded.
+- **Screenshots:** to come.
+- **Docs:** [listed below](#documents).
 
 ## What it does
 
@@ -37,6 +42,7 @@ The Settings page in the app says the same.
 | [docs/VIDEO.md](docs/VIDEO.md) | The demo video script, recording checklist and YouTube text |
 | [docs/video-captions.srt](docs/video-captions.srt) | Captions for the demo video |
 | [docs/PRIVACY.md](docs/PRIVACY.md) | What the app stores, where, and for how long |
+| [docs/process/](docs/process/) | The plans this app was built from |
 
 ## Repository layout
 

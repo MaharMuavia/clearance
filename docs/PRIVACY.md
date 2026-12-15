@@ -1,6 +1,6 @@
 # Clearance privacy policy
 
-Last updated: 14 December 2026
+Last updated: 15 December 2026
 
 Clearance is a Forge app for Jira Cloud. It runs entirely on Atlassian's Forge platform. This page says what the app stores, where, and what happens to it.
 
@@ -38,6 +38,21 @@ Access follows Jira. Jira admins see everything in the app. Members of the appro
 Uninstalling Clearance from a site removes its data from that site. Atlassian keeps a soft-deleted copy of Forge-hosted storage for 28 days after an uninstall, for recovery, and then destroys it. See Atlassian's page on the data lifecycle for Forge-hosted storage: https://developer.atlassian.com/platform/forge/storage-reference/hosted-storage-data-lifecycle/
 
 The ledger is append-only by design: single entries cannot be edited or removed while the app is installed.
+
+## Account ids and personal data
+
+Clearance stores Atlassian account ids: the person an agent acted for, and the approver. An account id identifies a person, so Clearance treats it as personal data. Names, email addresses and avatars are never stored.
+
+**Not yet implemented:** erasing the account ids of closed Atlassian accounts. Atlassian asks apps that store personal data to report the account ids they hold through its personal data reporting API, and to erase the data of accounts that are closed. Clearance does not do this yet.
+
+It conflicts with the ledger's design. Today each entry's hash covers the account ids themselves, so removing an id from an entry would break the chain that proves nothing was changed. The intended approach, described here and not built:
+
+- **Keep the id out of the hash.** The hashed record would hold a pseudonym of each id: a hash of the id with a random salt kept for that account in a separate table. The plain id would sit in a column outside the hashed record, used only for display and access checks.
+- **Report.** A scheduled job sends the stored account ids to the reporting API on the cycle it sets.
+- **Erase.** When Atlassian says an account is closed, the job clears the plain id wherever it appears, deletes that account's salt, and appends a ledger entry recording that an erasure happened and when, without the id. With the salt gone, the pseudonym can no longer be linked to the person, and the chain still verifies.
+- **Older entries** were sealed with the plain ids inside the hash. For those, erasure means re-sealing the chain from that point and recording that it was done. That shows a change happened, which is exactly what the chain is for.
+
+Uninstalling the app removes all of its data, account ids included (see "Deleting data" above).
 
 ## Contact
 

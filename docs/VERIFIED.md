@@ -1,6 +1,6 @@
 # VERIFIED
 
-Answers to every VERIFY item in `Clearance build prompt.md`, plus every place where the live docs
+Answers to every VERIFY item in [`Clearance build prompt.md`](process/Clearance%20build%20prompt.md) (moved from the repo root to `docs/process/` in Fix 7), plus every place where the live docs
 or the installed SDK corrected the prompt. Status is one of:
 
 - **Confirmed (docs)**: read on the live documentation page on the date shown.
@@ -515,7 +515,7 @@ After the test four-eyes was switched back on (entry 13 on that installation).
 Not verified:
 
 - An installation through the link on an empty site, the guide's later sections and the Rovo agents on the production build: since run and passed, see "Fix 3: clean-site install through the link". The production MCP endpoint from an outside client is still not run.
-- Distribution: the console showed "Not sharing" until the developer switched it to **Sharing** on 14 Dec 2026, which asked for a company or department, a support contact, a privacy policy and the "Stores personal data?" answer (https://developer.atlassian.com/platform/forge/distribute-your-apps/). The privacy policy is `docs/PRIVACY.md` in the public repository, https://github.com/MaharMuavia/clearance. The form's own hint for the personal-data question reads: select Yes "if you copy and store personal data associated with user references (e.g. AccountID) in your own systems or if you cache data for longer than 24 hours". Clearance has no systems of its own and caches nothing, so No was the recommendation given; what the developer entered on the form was not seen by this test.
+- Distribution: the console showed "Not sharing" until the developer switched it to **Sharing** on 14 Dec 2026, which asked for a company or department, a support contact, a privacy policy and the "Stores personal data?" answer (https://developer.atlassian.com/platform/forge/distribute-your-apps/). The privacy policy is `docs/PRIVACY.md` in the public repository, https://github.com/MaharMuavia/clearance. The form's own hint for the personal-data question reads: select Yes "if you copy and store personal data associated with user references (e.g. AccountID) in your own systems or if you cache data for longer than 24 hours". Clearance has no systems of its own and caches nothing, so No was the recommendation given (withdrawn in Fix 7b: the answer should be Yes); what the developer entered on the form was not seen by this test.
 - **The install guard on a real first install**, on its own: on the new site in Fix 3 the tables and rules were there at first open, but the log does not say whether the guard or the install trigger made them.
 - The new pages in the dark theme. Switching Jira's theme is the developer's setting.
 - The screen fixes that need a failure to show: a refresh failing under a half-typed note, a setup step that does not reach the server, a rejected priority, a failed "Load older entries". They are in the code and type-checked; nothing on the site was broken on purpose to see them.
@@ -847,6 +847,72 @@ It differs on the points Clearance is built around:
 - DEVPOST.md, Inspiration: a paragraph "How this differs from what exists", 120 words, that names only Atlassian's own features and the guardrail apps.
 - Finding 3 below now points here.
 
+## Fix 7: rules, personal data and repo presentation
+
+### 7a. What the official rules say about bonus prizes (read 15 Dec 2026)
+
+Source: https://codegeist2026.devpost.com/rules, read in a browser. Devpost refuses automated fetches.
+
+- **More than one bonus can be selected, but only one can be won.** "Select the Category and Bonus Prizes the Project is submitted into. Provide any applicable write-up associated with the Bonus Prize selected." Also: "The same Submission can win up to one Grand Prize and one Bonus Prize." The submission form itself was not seen. It needs the developer's Devpost login.
+- **The four bonus prizes**, $1,500 each, 6 of each:
+  - **Best Agents - Rovo/Assignable agents:** a Forge app "including the rovo:agent module", `rovo:agentConnector`, or reusable `rovo:skill` and `rovo:action` modules. Clearance has two `rovo:agent` modules, so it qualifies.
+  - **Best app with Atlassian MCP:** exposes tools through the `rovo:mcp` module, optionally with open-source `skill.md` files. Clearance qualifies.
+  - **Best apps with Teamwork Graph integration:** Clearance doesn't use the Teamwork Graph, so it doesn't qualify.
+  - **Best Marketplace published app:** needs a listing or Marketplace review ticket link. Clearance isn't listed, so it doesn't qualify.
+- **What a bonus asks for:** "any applicable write-up" for each bonus selected. No screenshots or other materials are named. DEVPOST.md now has a write-up for each of the two.
+- **Submission requirements**, for the final checklist (Fix 8):
+  - a YouTube video, publicly visible, under five minutes, with no third-party trademarks or copyrighted music without permission;
+  - an installation link from the developer console's distribution page;
+  - "all necessary instructions" to get the app working in a judge's environment (docs/JUDGES.md);
+  - a text description;
+  - an explanation of how the project meets the main technology requirement;
+  - the Category and Bonus Prizes selected;
+  - materials in English.
+- **Not in the rules:** an App ID field, or repository access. Whether the form asks for either is for the developer to see on the form.
+- **Deadlines:** submissions close Tuesday 22 December 2026, 12:00 pm Pacific Time. Judging runs 5 January to 3 February 2027. Winners are announced on or around 15 February 2027. After the deadline, the submission can't be changed.
+
+### 7b. Account ids and personal data (read 15 Dec 2026)
+
+Read through a fetch tool. The pages, with the date each shows:
+- the Jira user privacy guide, https://developer.atlassian.com/cloud/jira/platform/user-privacy-developer-guide/ (14 Dec 2026)
+- the Forge user privacy guidelines, https://developer.atlassian.com/platform/forge/user-privacy-guidelines/ (30 Oct 2024)
+- the Marketplace data privacy guidelines, https://developer.atlassian.com/platform/marketplace/data-privacy-guidelines/ (19 May 2026)
+- listing Forge apps, https://developer.atlassian.com/platform/marketplace/listing-forge-apps/ (26 Aug 2026)
+- Forge data residency, https://developer.atlassian.com/platform/forge/data-residency/ (28 Sep 2026)
+
+What they say:
+- **Personal data** is "any information that relates to an identified or identifiable living individual". No page says in so many words whether a bare account id is personal data. But reporting is keyed on account ids ("An accountId uniquely identifies a user across all Atlassian products"), and "All apps storing personal data must report user personal data".
+- **Forge has no automatic path.** The Forge guidelines point Forge apps to the same reporting endpoint, `POST https://api.atlassian.com/app/report-accounts/`, with the scope `report:personal-data`. Their sample uses a scheduled trigger and Forge storage, and is written for data "only being stored in Forge storage". So keeping ids in Atlassian-hosted storage doesn't exempt an app.
+- **The Distribution form's own hint**, quoted in the Phase 7 notes above, says to answer Yes "if you copy and store personal data associated with user references (e.g. AccountID) in your own systems or if you cache data for longer than 24 hours". Clearance keeps account ids for as long as it is installed.
+
+**Conclusion: Yes**, as the developer expected. The Phase 7 recommendation of No is withdrawn.
+
+Clearance stores account ids for the requester and the approver, in ledger entries and held requests. It never stores names, email addresses or avatars. It doesn't call the reporting API, and **erasing a closed account's id is not implemented.**
+
+The conflict, read in the code: `recordHash` in `src/domain/ledger/chain.ts` hashes `actor` and `approver` as they are, so erasing an id from a sealed entry breaks the chain. PRIVACY.md describes the intended approach, which is not built: a salted pseudonym inside the hash, the plain id outside it, and erasure by deleting the salt, recorded as a ledger entry.
+
+Not verified: the tail of the Marketplace Privacy and Security tab page, which was read only through a summary. What the developer entered on the form.
+
+### 7c. Repo presentation
+
+- `Clearance build prompt.md` and `Clearance fix prompt.md` moved from the repo root to `docs/process/`, with a README there. Their content is unchanged. The link at the top of this file points to the new path.
+- The README now opens with the install link, a placeholder for the video, a placeholder for screenshots, and a link to the docs.
+- **Marketplace name search** (15 Dec 2026, web search of marketplace.atlassian.com, listing pages not opened):
+  - **"Clearance for Jira (Permission Audit & Access Review)"**, listing 2391606881: a paid, read-only Jira permission-audit app, version 3.0.0 from 9 Sep 2026.
+  - **"AI Clearance - AI Tool Access Lifecycle for Jira"**, listing 1693650893: approves employees' access to AI tools.
+  - Neither does what this app does, but the first uses the same leading word on the same product. Not renamed: that is the developer's decision.
+
+### 7d. Minor hardening (live, 15 Dec 2026, development 5.13.0)
+
+| Check | What was done | Result |
+|---|---|---|
+| 20-call burst through an outside MCP client | Twenty `add-label` calls to CLSD-6 with the same label, from Claude Code connected to the development build's MCP endpoint. The agent labels were "Fix 7 burst 01" to "20". The chain was checked before (intact, 68 entries) and after. | All 20 cleared and executed, entries 69 to 108, in order. Chain **intact at 108**. **But the client ran the calls one after another**, about 2 s apart (06:16:35 to 06:17:18 UTC), so no two appends overlapped. This does not repeat the Phase 1 finding about 8 simultaneous appends. Nothing failed, so nothing was changed. |
+| Clean-up | Entry #70, the first add, reverted from the development Ledger page. | "Reverted. The previous value is back." Jira's REST API then gave CLSD-6's labels as `[]`, as before the test. Entries 109 and 110 are the revert. Chain intact at 110. |
+| Narrow-layout navigation (5.10.0) | The development Ledger page, opened in the browser pane, about 800 px wide. The app's frame is about 690 px. | The tabs wrap: Home, Approvals, Policies, Test bench and Ledger on one line, Settings on the next. Nothing is cut off or overlaps. The filters sit in a 3-column grid, and entries and the entry drawer read cleanly. Only this one width and this page were looked at. |
+| Dark theme | Not done. Switching Jira's theme is a setting of the developer's own account. | Open. Steps for the developer are in the Fix 7 status. |
+
+Not verified: whether simultaneous appends from separate clients fail.
+
 ## Corrections to the build prompt
 
 1. **Resolver timeout.** The prompt says UI resolvers have 25 s. The limits page gives 25 s only for "UI modules invoked by Forge Remote" and does not state a figure for ordinary Custom UI resolvers. Treat 25 s as the working budget for approve-and-execute. Measured in Phase 3: approve and execute took 1.3 to 2.4 s.
@@ -891,7 +957,7 @@ It differs on the points Clearance is built around:
 
 - Whether the calling MCP client is identifiable. Assume not; `agentLabel` stays self-reported.
 - Whether impersonation needs any admin consent beyond installing the app.
-- **Whether an Atlassian account id stored on its own is "personal data"** for the user privacy guide (https://developer.atlassian.com/cloud/jira/platform/user-privacy-developer-guide/, read 14 Dec 2026). The guide defines personal data as "any information that relates to an identified or identifiable living individual", gives email, avatar, username and full name as examples, and says "all apps storing personal data must report" through the Personal data reporting API. It does not say which side of the line a bare account id falls on, and does not mention Forge. Clearance stores account ids (who asked, who approved) in the ledger and in held requests, and stores no name, email or avatar: names are read from Jira each time a page is drawn. It does not call the reporting API. This matters in two places: the "Stores personal data?" answer on the developer console's Distribution form, which is the developer's to give, and, if the answer is yes, a reporting job that is not built and that would have to reconcile erasing a closed account's id with an append-only ledger. Open.
+- **Whether an Atlassian account id stored on its own is "personal data"** for the user privacy guide (https://developer.atlassian.com/cloud/jira/platform/user-privacy-developer-guide/, read 14 Dec 2026). The guide defines personal data as "any information that relates to an identified or identifiable living individual", gives email, avatar, username and full name as examples, and says "all apps storing personal data must report" through the Personal data reporting API. It does not say which side of the line a bare account id falls on, and does not mention Forge. Clearance stores account ids (who asked, who approved) in the ledger and in held requests, and stores no name, email or avatar: names are read from Jira each time a page is drawn. It does not call the reporting API. This matters in two places: the "Stores personal data?" answer on the developer console's Distribution form, which is the developer's to give, and, if the answer is yes, a reporting job that is not built and that would have to reconcile erasing a closed account's id with an append-only ledger. Answered in Fix 7b: treated as personal data, and erasure is not implemented.
 
 ## Scaffolding (removed in Phase 7)
 
