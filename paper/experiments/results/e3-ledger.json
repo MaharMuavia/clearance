@@ -1,0 +1,91 @@
+{
+  "entries": 200,
+  "checkpointAt": 150,
+  "total": 4998,
+  "table": [
+    {
+      "group": "edit one field",
+      "cases": 3600,
+      "detectedByChain": 3600,
+      "located": 3600,
+      "detectedWithCheckpoint": 3600,
+      "missedPositions": null
+    },
+    {
+      "group": "edit and recompute own hash",
+      "cases": 200,
+      "detectedByChain": 199,
+      "located": 199,
+      "detectedWithCheckpoint": 199,
+      "missedPositions": {
+        "from": 200,
+        "to": 200
+      }
+    },
+    {
+      "group": "delete (not last)",
+      "cases": 199,
+      "detectedByChain": 199,
+      "located": 199,
+      "detectedWithCheckpoint": 199,
+      "missedPositions": null
+    },
+    {
+      "group": "swap with next",
+      "cases": 199,
+      "detectedByChain": 199,
+      "located": 199,
+      "detectedWithCheckpoint": 199,
+      "missedPositions": null
+    },
+    {
+      "group": "duplicate",
+      "cases": 200,
+      "detectedByChain": 200,
+      "located": 200,
+      "detectedWithCheckpoint": 200,
+      "missedPositions": null
+    },
+    {
+      "group": "insert a forged entry",
+      "cases": 200,
+      "detectedByChain": 200,
+      "located": 200,
+      "detectedWithCheckpoint": 200,
+      "missedPositions": null
+    },
+    {
+      "group": "cut the tail",
+      "cases": 199,
+      "detectedByChain": 0,
+      "located": 0,
+      "detectedWithCheckpoint": 149,
+      "missedPositions": {
+        "from": 150,
+        "to": 199
+      }
+    },
+    {
+      "group": "edit and recompute all later hashes",
+      "cases": 200,
+      "detectedByChain": 0,
+      "located": 0,
+      "detectedWithCheckpoint": 150,
+      "missedPositions": {
+        "from": 151,
+        "to": 200
+      }
+    },
+    {
+      "group": "delete the last entry",
+      "cases": 1,
+      "detectedByChain": 0,
+      "located": 0,
+      "detectedWithCheckpoint": 0,
+      "missedPositions": {
+        "from": 200,
+        "to": 200
+      }
+    }
+  ]
+}

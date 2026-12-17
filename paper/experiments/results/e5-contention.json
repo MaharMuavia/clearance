@@ -1,0 +1,425 @@
+{
+  "trialsPerCell": 1000,
+  "table": [
+    {
+      "latencyMs": "5-15",
+      "writers": 2,
+      "gaveUp": {
+        "k": 0,
+        "n": 2000,
+        "pct": 0,
+        "low": 0,
+        "high": 0.2
+      },
+      "burstsWithAFailure": {
+        "k": 0,
+        "n": 1000,
+        "pct": 0,
+        "low": 0,
+        "high": 0.4
+      },
+      "meanWritersRetrying": 1,
+      "brokenChains": 0
+    },
+    {
+      "latencyMs": "5-15",
+      "writers": 4,
+      "gaveUp": {
+        "k": 0,
+        "n": 4000,
+        "pct": 0,
+        "low": 0,
+        "high": 0.1
+      },
+      "burstsWithAFailure": {
+        "k": 0,
+        "n": 1000,
+        "pct": 0,
+        "low": 0,
+        "high": 0.4
+      },
+      "meanWritersRetrying": 3,
+      "brokenChains": 0
+    },
+    {
+      "latencyMs": "5-15",
+      "writers": 8,
+      "gaveUp": {
+        "k": 1,
+        "n": 8000,
+        "pct": 0,
+        "low": 0,
+        "high": 0.1
+      },
+      "burstsWithAFailure": {
+        "k": 1,
+        "n": 1000,
+        "pct": 0.1,
+        "low": 0,
+        "high": 0.6
+      },
+      "meanWritersRetrying": 7,
+      "brokenChains": 0
+    },
+    {
+      "latencyMs": "5-15",
+      "writers": 12,
+      "gaveUp": {
+        "k": 76,
+        "n": 12000,
+        "pct": 0.6,
+        "low": 0.5,
+        "high": 0.8
+      },
+      "burstsWithAFailure": {
+        "k": 74,
+        "n": 1000,
+        "pct": 7.4,
+        "low": 5.9,
+        "high": 9.2
+      },
+      "meanWritersRetrying": 11,
+      "brokenChains": 0
+    },
+    {
+      "latencyMs": "5-15",
+      "writers": 16,
+      "gaveUp": {
+        "k": 401,
+        "n": 16000,
+        "pct": 2.5,
+        "low": 2.3,
+        "high": 2.8
+      },
+      "burstsWithAFailure": {
+        "k": 360,
+        "n": 1000,
+        "pct": 36,
+        "low": 33.1,
+        "high": 39
+      },
+      "meanWritersRetrying": 15,
+      "brokenChains": 0
+    },
+    {
+      "latencyMs": "5-15",
+      "writers": 24,
+      "gaveUp": {
+        "k": 2374,
+        "n": 24000,
+        "pct": 9.9,
+        "low": 9.5,
+        "high": 10.3
+      },
+      "burstsWithAFailure": {
+        "k": 968,
+        "n": 1000,
+        "pct": 96.8,
+        "low": 95.5,
+        "high": 97.7
+      },
+      "meanWritersRetrying": 23,
+      "brokenChains": 0
+    },
+    {
+      "latencyMs": "5-15",
+      "writers": 32,
+      "gaveUp": {
+        "k": 6046,
+        "n": 32000,
+        "pct": 18.9,
+        "low": 18.5,
+        "high": 19.3
+      },
+      "burstsWithAFailure": {
+        "k": 1000,
+        "n": 1000,
+        "pct": 100,
+        "low": 99.6,
+        "high": 100
+      },
+      "meanWritersRetrying": 31,
+      "brokenChains": 0
+    },
+    {
+      "latencyMs": "10-30",
+      "writers": 2,
+      "gaveUp": {
+        "k": 0,
+        "n": 2000,
+        "pct": 0,
+        "low": 0,
+        "high": 0.2
+      },
+      "burstsWithAFailure": {
+        "k": 0,
+        "n": 1000,
+        "pct": 0,
+        "low": 0,
+        "high": 0.4
+      },
+      "meanWritersRetrying": 1,
+      "brokenChains": 0
+    },
+    {
+      "latencyMs": "10-30",
+      "writers": 4,
+      "gaveUp": {
+        "k": 0,
+        "n": 4000,
+        "pct": 0,
+        "low": 0,
+        "high": 0.1
+      },
+      "burstsWithAFailure": {
+        "k": 0,
+        "n": 1000,
+        "pct": 0,
+        "low": 0,
+        "high": 0.4
+      },
+      "meanWritersRetrying": 3,
+      "brokenChains": 0
+    },
+    {
+      "latencyMs": "10-30",
+      "writers": 8,
+      "gaveUp": {
+        "k": 25,
+        "n": 8000,
+        "pct": 0.3,
+        "low": 0.2,
+        "high": 0.5
+      },
+      "burstsWithAFailure": {
+        "k": 25,
+        "n": 1000,
+        "pct": 2.5,
+        "low": 1.7,
+        "high": 3.7
+      },
+      "meanWritersRetrying": 7,
+      "brokenChains": 0
+    },
+    {
+      "latencyMs": "10-30",
+      "writers": 12,
+      "gaveUp": {
+        "k": 488,
+        "n": 12000,
+        "pct": 4.1,
+        "low": 3.7,
+        "high": 4.4
+      },
+      "burstsWithAFailure": {
+        "k": 429,
+        "n": 1000,
+        "pct": 42.9,
+        "low": 39.9,
+        "high": 46
+      },
+      "meanWritersRetrying": 11,
+      "brokenChains": 0
+    },
+    {
+      "latencyMs": "10-30",
+      "writers": 16,
+      "gaveUp": {
+        "k": 1718,
+        "n": 16000,
+        "pct": 10.7,
+        "low": 10.3,
+        "high": 11.2
+      },
+      "burstsWithAFailure": {
+        "k": 928,
+        "n": 1000,
+        "pct": 92.8,
+        "low": 91,
+        "high": 94.2
+      },
+      "meanWritersRetrying": 15,
+      "brokenChains": 0
+    },
+    {
+      "latencyMs": "10-30",
+      "writers": 24,
+      "gaveUp": {
+        "k": 6079,
+        "n": 24000,
+        "pct": 25.3,
+        "low": 24.8,
+        "high": 25.9
+      },
+      "burstsWithAFailure": {
+        "k": 1000,
+        "n": 1000,
+        "pct": 100,
+        "low": 99.6,
+        "high": 100
+      },
+      "meanWritersRetrying": 23,
+      "brokenChains": 0
+    },
+    {
+      "latencyMs": "10-30",
+      "writers": 32,
+      "gaveUp": {
+        "k": 11775,
+        "n": 32000,
+        "pct": 36.8,
+        "low": 36.3,
+        "high": 37.3
+      },
+      "burstsWithAFailure": {
+        "k": 1000,
+        "n": 1000,
+        "pct": 100,
+        "low": 99.6,
+        "high": 100
+      },
+      "meanWritersRetrying": 31,
+      "brokenChains": 0
+    },
+    {
+      "latencyMs": "20-60",
+      "writers": 2,
+      "gaveUp": {
+        "k": 0,
+        "n": 2000,
+        "pct": 0,
+        "low": 0,
+        "high": 0.2
+      },
+      "burstsWithAFailure": {
+        "k": 0,
+        "n": 1000,
+        "pct": 0,
+        "low": 0,
+        "high": 0.4
+      },
+      "meanWritersRetrying": 1,
+      "brokenChains": 0
+    },
+    {
+      "latencyMs": "20-60",
+      "writers": 4,
+      "gaveUp": {
+        "k": 0,
+        "n": 4000,
+        "pct": 0,
+        "low": 0,
+        "high": 0.1
+      },
+      "burstsWithAFailure": {
+        "k": 0,
+        "n": 1000,
+        "pct": 0,
+        "low": 0,
+        "high": 0.4
+      },
+      "meanWritersRetrying": 3,
+      "brokenChains": 0
+    },
+    {
+      "latencyMs": "20-60",
+      "writers": 8,
+      "gaveUp": {
+        "k": 179,
+        "n": 8000,
+        "pct": 2.2,
+        "low": 1.9,
+        "high": 2.6
+      },
+      "burstsWithAFailure": {
+        "k": 174,
+        "n": 1000,
+        "pct": 17.4,
+        "low": 15.2,
+        "high": 19.9
+      },
+      "meanWritersRetrying": 7,
+      "brokenChains": 0
+    },
+    {
+      "latencyMs": "20-60",
+      "writers": 12,
+      "gaveUp": {
+        "k": 1500,
+        "n": 12000,
+        "pct": 12.5,
+        "low": 11.9,
+        "high": 13.1
+      },
+      "burstsWithAFailure": {
+        "k": 917,
+        "n": 1000,
+        "pct": 91.7,
+        "low": 89.8,
+        "high": 93.3
+      },
+      "meanWritersRetrying": 11,
+      "brokenChains": 0
+    },
+    {
+      "latencyMs": "20-60",
+      "writers": 16,
+      "gaveUp": {
+        "k": 3766,
+        "n": 16000,
+        "pct": 23.5,
+        "low": 22.9,
+        "high": 24.2
+      },
+      "burstsWithAFailure": {
+        "k": 1000,
+        "n": 1000,
+        "pct": 100,
+        "low": 99.6,
+        "high": 100
+      },
+      "meanWritersRetrying": 15,
+      "brokenChains": 0
+    },
+    {
+      "latencyMs": "20-60",
+      "writers": 24,
+      "gaveUp": {
+        "k": 9695,
+        "n": 24000,
+        "pct": 40.4,
+        "low": 39.8,
+        "high": 41
+      },
+      "burstsWithAFailure": {
+        "k": 1000,
+        "n": 1000,
+        "pct": 100,
+        "low": 99.6,
+        "high": 100
+      },
+      "meanWritersRetrying": 23,
+      "brokenChains": 0
+    },
+    {
+      "latencyMs": "20-60",
+      "writers": 32,
+      "gaveUp": {
+        "k": 16315,
+        "n": 32000,
+        "pct": 51,
+        "low": 50.4,
+        "high": 51.5
+      },
+      "burstsWithAFailure": {
+        "k": 1000,
+        "n": 1000,
+        "pct": 100,
+        "low": 99.6,
+        "high": 100
+      },
+      "meanWritersRetrying": 31,
+      "brokenChains": 0
+    }
+  ]
+}

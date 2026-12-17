@@ -1,0 +1,11 @@
+{
+  "bobSees": {
+    "priority": "Medium"
+  },
+  "carolSees": {
+    "priority": "Medium"
+  },
+  "stateWhenCarolApproved": "Lowest",
+  "bob": "TARGET_CHANGED",
+  "carol": "STALE_VIEW"
+}

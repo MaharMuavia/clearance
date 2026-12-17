@@ -1,0 +1,40 @@
+{
+  "cpu": "13th Gen Intel(R) Core(TM) i7-1360P",
+  "node": "v22.24.0",
+  "checks": [
+    {
+      "characters": 500,
+      "medianMs": 0.04,
+      "p95Ms": 0.064
+    },
+    {
+      "characters": 2000,
+      "medianMs": 0.104,
+      "p95Ms": 0.126
+    },
+    {
+      "characters": 8000,
+      "medianMs": 0.338,
+      "p95Ms": 0.475
+    },
+    {
+      "characters": 32000,
+      "medianMs": 1.296,
+      "p95Ms": 1.733
+    }
+  ],
+  "verify": [
+    {
+      "entries": 1000,
+      "medianMs": 5
+    },
+    {
+      "entries": 10000,
+      "medianMs": 48
+    },
+    {
+      "entries": 100000,
+      "medianMs": 472
+    }
+  ]
+}

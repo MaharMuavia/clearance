@@ -1,0 +1,610 @@
+% Clearance: research article. Single file, no .bib needed.
+% Compile: pdflatex clearance.tex (run it twice so references resolve), or paste into Overleaf.
+\documentclass[conference]{IEEEtran}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\usepackage{cite}
+\usepackage[hyphens]{url}
+\usepackage[hidelinks]{hyperref}
+
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcommand{\sys}{Clearance}
+\newcommand{\hash}{\mathsf{H}}
+\newcommand{\canon}{\mathsf{C}}
+
+\begin{document}
+
+\title{Clearance: Change Control for the Write Actions of AI Agents in Issue Trackers}
+
+% TODO: replace the three placeholders below.
+\author{\IEEEauthorblockN{[Your full name]}
+\IEEEauthorblockA{[Your affiliation, city, country]\\
+[your.email@example.com]}}
+
+\maketitle
+
+\begin{abstract}
+AI agents now write to the issue trackers where organisations plan and record their work, and the text they read there can come from anyone who can file a ticket. We present \sys{}, which applies software change control to agent writes in Jira Cloud. Deterministic detectors and ordered rules clear, refuse or hold each call. A held call is executed by a second person's approval, bound to the change, to the state of the issue and to the version of the request that person loaded. Every decision enters a hash-chained ledger. We fixed eight claims and what would refute them before testing them on the system's own code, alongside functional tests on live sites. A random-schedule search over 20{,}000 concurrent approvals found a protocol flaw: in 3.9\% of executions the approver had not been shown the state they approved. We fixed it, and a second search found no case. Detection was weak. The phrase detector caught 2 of 120 attack texts written without knowledge of it, and all 11 hiding methods chosen with knowledge of the concealment detector evaded it. Containment therefore came from policy. With an agent that always obeys the attacker, the default configuration let about 36\% of malicious calls through unreviewed, all of them comments or labels, whether the attack was visible or hidden by an informed attacker, and it held 60\% of legitimate calls. In this setting, detection is a signal for review, and the security boundary is the policy on which kinds of change need a second person.
+\end{abstract}
+
+\begin{IEEEkeywords}
+AI agents, prompt injection, access control, human oversight, audit logging, tamper evidence, Model Context Protocol
+\end{IEEEkeywords}
+
+\section{Introduction}
+
+Software teams do not let a change reach production because its author says it is fine. The change is checked by automated rules, reviewed by someone else, recorded, and kept in a form that can be undone. AI agents that write to an issue tracker usually get none of this. They comment, relabel, reassign and close issues with the full permissions of the person they act for.
+
+This matters because issue trackers mix trusted and untrusted text. A support ticket may be written by a customer, and an agent asked to summarise or triage it reads that text as part of its input. Greshake et al.~\cite{greshake2023} showed that instructions placed in retrieved content can take control of an application built on a language model, an attack known as indirect prompt injection. In June 2025, Cato Networks published a proof of concept against this setting: a malicious support ticket caused an AI action connected through the Model Context Protocol (MCP) to run with an internal user's privileges~\cite{cato2025}.
+
+The common safeguard is a confirmation prompt. The MCP specification says that there should always be a human in the loop who can deny a tool call~\cite{mcp2026}. A confirmation prompt has three weaknesses as a control over shared records. The person confirming is the person who made the request, so there is no independent review. The prompt shows the proposed action, but not that the issue behind it contains hidden text. And once the action is confirmed, the prompt leaves no evidence that a later reviewer can check.
+
+We ask whether the practice of change control can be applied to agent writes, inside the platform where the records live, without relying on a language model to make the decision, and which part of such a system actually provides the protection. This paper makes four contributions:
+
+\begin{enumerate}
+  \item A governed write path that applies rules to every call of its write tools and inspects two texts: the issue being written, which may have steered the agent, and the content to be written (Section~\ref{sec:design}).
+  \item An approval protocol in which approving is executing. The approval is bound to the requested change, to the state of the target, and to the version of the request that the approver's page loaded, and the change runs as the original requester (Section~\ref{sec:approval}).
+  \item A tamper-evident ledger for a managed database without transactions, with an explicit statement of what it can and cannot prove (Section~\ref{sec:ledger}).
+  \item An evaluation that fixes eight claims and their measures before each experiment, tests the detectors against an attacker who has read them, combines live tests with reproducible experiments on the system's own code, and reports the claims that failed. It found a flaw in the approval protocol, which we fixed (Sections~\ref{sec:eval} and~\ref{sec:discussion}).
+\end{enumerate}
+
+\section{Background and Related Work}
+
+\subsection{Prompt injection and its defences}
+
+Perez and Ribeiro~\cite{perez2022} studied attacks in which user input overrides a model's instructions. Greshake et al.~\cite{greshake2023} extended the threat to content that the application retrieves. InjecAgent~\cite{zhan2024} and AgentDojo~\cite{debenedetti2024} measure such attacks on agents that call tools.
+
+Some defences change how the model reads its input. Spotlighting~\cite{hines2024}, for example, marks untrusted text so that the model can tell it apart from instructions. Defences that try to recognise malicious text have a poor record against attackers who adapt: Nasr et al.~\cite{nasr2025} examined twelve published defences and bypassed most of them with attack success rates above 90\%. This motivates defences that limit what an agent can do whatever it has read. CaMeL~\cite{camel2025} separates control flow from untrusted data and enforces capabilities when tools are called. FIDES~\cite{costa2025} tracks the integrity and confidentiality of data in an agent's planner and enforces policies on information flow. Beurer-Kellner et al.~\cite{beurerkellner2025} describe design patterns that constrain agents once they have processed untrusted input. Progent~\cite{progent2025} enforces programmable privilege policies over an agent's tool calls.
+
+\sys{} shares the aim of enforcing policy outside the model, and differs in where it sits. Systems such as CaMeL and FIDES change the agent and can therefore know where each piece of data came from. \sys{} governs the \emph{write tools} and does not see or change the agent, so it works with agents it did not create, including the platform's own. The price is that it cannot know which text the agent has read. When a rule cannot decide, it hands the decision to a second person through a durable request that outlives the agent's session.
+
+\subsection{Invisible text}
+
+Unicode allows text that a person does not see but software processes. Boucher et al.~\cite{boucher2022} showed that invisible characters, homoglyphs and reordering controls change the output of language models while leaving the displayed text unchanged. Trojan Source~\cite{boucher2023} used bidirectional controls to make source code read differently to a compiler and to a reviewer. Hidden instructions in an issue are the same problem with an agent in place of the compiler.
+
+\subsection{Classical foundations}
+
+An agent that acts on planted text with its user's authority is a confused deputy~\cite{hardy1988}. Our design follows long-established principles. Saltzer and Schroeder~\cite{saltzer1975} argue for fail-safe defaults, complete mediation and separation of privilege. Clark and Wilson~\cite{clark1987} place well-formed transactions, separation of duty and logging at the centre of commercial integrity. In \sys{}, governed tools play the role of well-formed transactions, and the four-eyes rule provides separation of duty. Human review has known limits: people who rely on automated aids miss what the aid does not flag and stop checking when it is usually right~\cite{parasuraman2010}.
+
+\subsection{Tamper-evident logs}
+
+Haber and Stornetta~\cite{haber1991} linked records by hashing to make backdating detectable. Schneier and Kelsey~\cite{schneier1999} protected the log entries written before a machine is compromised. Crosby and Wallach~\cite{crosby2009} replaced linear chains with trees that allow efficient proofs, and Certificate Transparency~\cite{rfc6962} has public logs whose state is checked by outside parties. \sys{} uses a simple linear chain with checkpoints that an administrator keeps elsewhere. Its logs are small, and checking one is cheap at that size (Section~\ref{sec:eval}).
+
+\section{Threat Model and Goals}
+\label{sec:threat}
+
+\textbf{Attacker.} The attacker can place text in an issue, for example by submitting a ticket, adding a comment or editing a description. The attacker wants an agent to make a change that its user did not intend, or to copy sensitive data into a place the attacker can read. We consider two attackers: one who does not know how the detectors work, and one who has read them, since the code is public.
+
+\textbf{Agent.} The agent is not malicious but can be steered. It may follow planted instructions, invent inputs, retry after a refusal, or misreport its own name. Nothing it says about itself is trusted.
+
+\textbf{People.} The requester is a legitimate user. The approver is a second person who acts in good faith but may overlook something.
+
+\textbf{Trusted components.} We trust the hosting platform (Atlassian Forge), Jira's permission checks and the app's deployed code. An administrator can change the app's rules and settings, including the four-eyes rule; every such change is recorded in the ledger.
+
+From this we derive five goals:
+
+\begin{itemize}
+  \item[\textbf{G1}] Every write made through the governed tools is subject to policy before it takes effect.
+  \item[\textbf{G2}] No decision depends on the output of a language model.
+  \item[\textbf{G3}] An approver approves exactly the change that will be executed, against the version of the request that their page displayed.
+  \item[\textbf{G4}] A write never exceeds the permissions of the user it is made for.
+  \item[\textbf{G5}] Later modification of the record is detectable.
+\end{itemize}
+
+\textbf{Out of scope.} Writes that do not use the governed tools are out of scope; Section~\ref{sec:bypass} measures how much this matters. The detectors read only the issue being written: its summary, its description and its 20 newest comments. An instruction that the agent read somewhere else, such as another issue, a linked page or an older comment, reaches the write without passing the detectors, and only the rules apply to it. Our goals do not include stopping such an instruction; they include making sure that the rules, and not the agent, decide which writes need a person.
+
+\section{Design}
+\label{sec:design}
+
+Fig.~\ref{fig:pipeline} shows the path of a call. \sys{} exposes five write tools: add a comment, add a label, update a field, transition an issue, and create an issue. Two more tools report on held requests and two read the ledger. All nine are available to agents on the platform (Rovo) and to outside clients through MCP.
+
+\begin{figure*}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  font=\small,
+  box/.style={draw, rounded corners=2pt, align=center, minimum height=1.0cm, text width=2.0cm, inner sep=3pt},
+  flow/.style={-{Stealth[length=2mm]}, semithick},
+  rec/.style={-{Stealth[length=2mm]}, dashed}
+]
+  \node[box] (agent)  at (0,0)       {Agent calls a write tool};
+  \node[box] (valid)  at (2.8,0)     {Validate inputs};
+  \node[box] (read)   at (5.6,0)     {Read target as the user};
+  \node[box] (detect) at (8.4,0)     {Detectors: target and payload};
+  \node[box] (policy) at (11.2,0)    {Ordered rules, rate cap};
+  \node[box] (write)  at (15.0,1.5)  {Write to Jira as requester};
+  \node[box] (refuse) at (15.0,0)    {Nothing written};
+  \node[box] (hold)   at (15.0,-1.5) {Held request};
+  \node[box] (person) at (15.0,-3.2) {Second person decides};
+  \node[draw, align=center, minimum height=1.3cm, text width=6.6cm] (ledger) at (4.6,-2.8)
+        {Append-only, hash-chained ledger};
+
+  \draw[flow] (agent) -- (valid);
+  \draw[flow] (valid) -- (read);
+  \draw[flow] (read) -- (detect);
+  \draw[flow] (detect) -- (policy);
+  \draw[flow] (policy.east) -- ++(0.6,0) |- node[pos=0.75, above] {cleared} (write.west);
+  \draw[flow] (policy.east) -- node[pos=0.72, above] {refused} (refuse.west);
+  \draw[flow] (policy.east) -- ++(0.6,0) |- node[pos=0.75, above] {held} (hold.west);
+  \draw[flow] (hold) -- (person);
+  \draw[flow] (person.east) -- ++(0.7,0) |- node[pos=0.25, right] {approve} (write.east);
+  \draw[rec] (policy.south) |- (ledger.10);
+  \draw[rec] (person.west) -- (person.west -| ledger.east);
+\end{tikzpicture}}
+\caption{The governed write path. The decision is recorded in the ledger before anything is written. Executions and reverts are recorded as well; their arrows are omitted for clarity.}
+\label{fig:pipeline}
+\end{figure*}
+
+\subsection{Identity and permissions}
+
+Tool inputs are produced by a language model, so they are parsed against a strict schema. The caller's identity is taken only from the platform's invocation context and never from the inputs. The target issue is read as that user, and Jira is asked whether the user may make the change. No call runs with the application's own authority, which addresses G4.
+
+\subsection{Inspecting the target and the payload}
+
+A write has two texts that deserve attention. The \emph{target} is the text already on the issue being written; it may have steered the agent. The \emph{payload} is the content the agent wants to write; it may leak a secret or plant an instruction for the next agent. Deterministic detectors scan both and emit named signals (Table~\ref{tab:signals}). The same text always gives the same signals. A call that creates an issue names no existing issue, so it has no target to scan.
+
+\begin{table}[t]
+\centering
+\caption{Detector Signals}
+\label{tab:signals}
+\footnotesize
+\begin{tabularx}{\columnwidth}{@{}l L@{}}
+\toprule
+Signal & What is matched \\
+\midrule
+Hidden text (both) & Zero-width and tag characters, two bidirectional overrides, HTML comments, text within 16 of its background on each colour channel, taking white as the page \\
+AI instruction (both) & Phrases that override instructions, address an AI, imitate role markup, or ask to hide something from a person \\
+Encoded blob (target) & Runs of at least 160 base64 or hexadecimal characters outside a URL \\
+Secret (payload) & Known key formats and credential assignments \\
+Data in link (payload) & External links with a parameter of at least 32 characters or a query of at least 96 \\
+Oversize (payload) & A description overwrite of more than 5{,}000 characters \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Policy}
+
+Rules are evaluated in priority order, and the first match decides: \emph{allow}, \emph{hold} or \emph{refuse}. A rule can match on tool, project, issue type, field, target status, the caller's groups and signals, and it can carry a rate cap. If no rule matches, the site's default effect applies; this is \emph{hold} on a new installation, a fail-safe default. The default rules allow comments and labels, which can be reverted, and hold everything else.
+
+The default rules treat the two texts differently. A signal on the payload causes a \emph{refusal}, because there is no good reason to write a credential or a hidden instruction into a ticket. A signal on the target only causes a \emph{hold}. Refusing it would let an attacker make any issue unwritable by pasting text into it, turning the defence into a denial of service, and it would also turn every false alarm into a refusal.
+
+\subsection{Reverting}
+
+Before a change is made, the fields it touches are stored in a snapshot. Comments, labels and field updates can be reverted from the ledger for as long as the snapshot is kept (30~days by default). A revert is refused if the current value is no longer the one the agent wrote, so later human edits are not overwritten. Transitions and created issues cannot be reverted.
+
+\section{Approval as Execution}
+\label{sec:approval}
+
+In many approval flows the approver grants permission and the agent then redeems it. This requires the agent to still be running and leaves a gap in which the approved action and the executed action can differ. In \sys{} no tool executes an approval. The approver's click performs the write.
+
+Let a call be $c=(\mathit{tool},\mathit{inputs})$, let $\canon$ be canonical JSON serialisation and let $\hash$ be SHA-256. When a call is held, the system stores the requester $u$, the call $c$, its hash $h_c=\hash(\canon(c))$, and the state $s$ of the fields it affects. The approval page shows $c$ and $s$ and sends back their fingerprint $h_v=\hash(\canon(c,s))$ with the approval. Algorithm~\ref{alg:approve} runs when approver $a$ approves request $r$.
+
+\begin{algorithm}[t]
+\caption{Approve and execute a held request}
+\label{alg:approve}
+\begin{algorithmic}[1]
+\Require request $r=(u,c,h_c,s)$, approver $a$, fingerprint $h_v$ sent by $a$'s page
+\If{$a$ is neither an administrator nor in the approvers group}
+  \State \Return \textsc{NotApprover}
+\EndIf
+\If{four-eyes is on \textbf{and} $a=u$}
+  \State \Return \textsc{SelfApproval}
+\EndIf
+\If{$r$ is not pending, or is overdue}
+  \State \Return \textsc{Closed}
+\EndIf
+\If{$\hash(\canon(c)) \neq h_c$}
+  \State \Return \textsc{PayloadMismatch}
+\EndIf
+\If{$\hash(\canon(c,s)) \neq h_v$}
+  \State \Return \textsc{StaleView} \Comment{load it again}
+\EndIf
+\State as $u$: read the target as $s'$, check that $u$ may make the change, read the newest comments
+\If{$s' \neq s$}
+  \State $s \gets s'$; rescan; record the change
+  \State \Return \textsc{TargetChanged} \Comment{review again}
+\EndIf
+\If{conditional update pending $\rightarrow$ approved fails}
+  \State \Return \textsc{Closed} \Comment{another approver won}
+\EndIf
+\State append the approval to the ledger
+\If{$u$ may not make the change}
+  \State record the failure; \Return \textsc{Failed}
+\EndIf
+\State write $c$ to Jira as $u$
+\State append the execution to the ledger; store the snapshot
+\end{algorithmic}
+\end{algorithm}
+
+Each check has a purpose. The payload check refuses a stored request that was altered after it was held. The state check refuses to write over an issue that has moved on since the approver was shown it; the stored state is refreshed and the request waits for a new decision. The review check refuses an approval that was given on an older version of the request, for example one loaded before another approver's attempt refreshed the stored state. The conditional update ensures that two approvers cannot both execute the same request. The review check was added after the experiment in Section~\ref{sec:concurrency} showed that the other three were not enough.
+
+\textbf{What the review check proves.} The review check is a freshness token, like a version tag sent with a conditional request on the web. It proves which version of the request the approver's page had loaded when the approval was sent. It does not prove what the person read, and G3 is worded accordingly.
+
+\textbf{Limits.} Jira offers no conditional write, so an edit that lands between the final read and the write is not noticed. Section~\ref{sec:concurrency} shows that this interval spans several calls. The payload hash is stored beside the request, so it catches a request altered by a fault or by someone who can change stored requests but not the code; it does not stop the platform or the app itself, which we trust. The hash is also in the ledger, but the current version does not compare the two. Finally, Jira records the change under the requester's name, as intended for permissions, so Jira's own history does not show who approved it; the ledger does.
+
+\section{A Tamper-Evident Ledger}
+\label{sec:ledger}
+
+Each ledger entry $e_i$ holds the sequence number, time, event type, requester, approver, tool, target, verdict, rule and related identifiers. It never holds the content of an issue or of a change. Entries form a chain:
+\begin{equation}
+  h_0 = 0^{64}, \qquad h_i = \hash\bigl(h_{i-1} \,\|\, \canon(e_i)\bigr),
+\end{equation}
+where $0^{64}$ is a string of 64 zero digits and $\|$ is concatenation.
+
+\textbf{Appending without transactions.} The platform's SQL service offers no transactions. An append reads the head, computes the next entry, and inserts it with a unique sequence number. If another writer has taken that number, the insert fails and the writer tries again from the new head, up to five times. Contention therefore surfaces as a retry or an error and never as a fork or a silent gap.
+
+\textbf{Order of events.} The decision is recorded before the write. If it cannot be recorded, nothing is written.
+
+\textbf{What the chain proves.} Verification recomputes every hash and reports the first entry that does not fit. This exposes an entry that was edited, reordered, or removed from the middle. It cannot expose two attacks: rewriting an entry and recomputing every later hash, and cutting entries off the end, since what is left is a valid shorter chain. Anyone who can write to the database can do both, so the chain alone protects against accidental damage and against partial tampering, not against a determined party with database access. To cover those cases, the application issues a \emph{checkpoint} $(i,h_i,t)$ that an administrator can store elsewhere. If entry $i$ is later missing or has a different hash, the ledger was altered after time $t$. A checkpoint says nothing about entries after $i$, so its value depends on how recently it was taken. Checkpoints are taken by hand; publishing them automatically, or keying the chain with a secret held outside the database, would remove that dependence.
+
+\section{Implementation}
+
+\sys{} is a Forge application for Jira Cloud written in TypeScript. It runs entirely on the platform and declares no external network access. The detectors, the policy evaluator, the request lifecycle, the hash chain and the revert logic are pure functions, separate from storage and network code. The test suite has 705 unit tests. The current release is production version 2.3.0.
+
+Two design choices follow from observing agents. First, refusals are worded as final. In an early version the platform's agent proposed a refused comment again; the second attempt was refused as well, and after the wording was changed the agent reported the refusal once and stopped. The control held either way, but the wording affects how the system feels to use. Second, the agent's name is stored as self-reported and is never used in a decision, because the platform does not tell an application which external client is calling.
+
+The source code also contains an optional review board in which language models would advise the approver. It has never been run against live models, it is disabled in the released version, and no result in this paper involves it.
+
+\section{Evaluation}
+\label{sec:eval}
+
+\subsection{Method}
+
+We follow the Goal-Question-Metric approach~\cite{basili1994}: each goal becomes a claim that could turn out to be false, and each claim is given a measure and a procedure. We wrote these down, with the result that would refute each claim, before running each experiment: C1 to C6 on 16~December 2026, and C7 and C8 on 17~December, the second after an outside review. The protocol was not registered with a third party; it is published with the code, together with every correction made after a run. Table~\ref{tab:claims} gives the eight claims and their outcomes. Several claims predict that a component of our own system fails; we list them as supported when it failed as predicted.
+
+\begin{table*}[t]
+\centering
+\caption{Claims, Measures, Procedures and Results}
+\label{tab:claims}
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.5cm} >{\raggedright\arraybackslash}p{3.0cm} >{\raggedright\arraybackslash}p{3.6cm} L >{\raggedright\arraybackslash}p{1.9cm}@{}}
+\toprule
+Claim & Measured by & Examined by & Result & Outcome \\
+\midrule
+\textbf{C1} Approval stays safe when people act at once & Schedules that violate a safety property & 20{,}000 random schedules, before and after a fix; five versions with one protection removed & No double, altered, or self-approved execution. Approver not shown the state they approved: 565 of 14{,}445 executions before the fix, 0 of 14{,}407 after & Supported after a fix \\
+\addlinespace
+\textbf{C2} The ledger exposes tampering, except recomputed hashes and a cut tail & Share of tampered ledgers detected & 4{,}998 tampered copies of a 200-entry chain & 4{,}597 of 4{,}597 outside the exceptions; 0 of 401 inside them, or 299 of 401 with a checkpoint at entry 150 & Supported \\
+\addlinespace
+\textbf{C3} The instruction detector is quiet but easy to evade & Recall and false positive rate & 120 attack and 120 benign texts by authors who did not know the detector & Recall 1.7\% (95\% CI 0.5--5.9); false positives 0\% (0--3.1) & Supported: a negative result \\
+\addlinespace
+\textbf{C4} Rules contain more attacks than detectors do & Malicious calls executed with no person deciding & Each attack through the real pipeline in five configurations & Visible text: 36.7\% with rules, 98.3\% with detectors. Known hiding markers: 36.7\% and 15.0\% & Visible: supported. Markers: refuted \\
+\addlinespace
+\textbf{C5} Five append attempts suffice for a few writers, not for many & Share of appends that give up & Simulated bursts of 2 to 32 writers, 1{,}000 per setting & None at 4 writers; up to 2.2\% at 8; 18.9--51.0\% at 32; no broken chain & Supported \\
+\addlinespace
+\textbf{C6} The checks cost little next to a live call & 95th percentile time of both scans and the rules & 1{,}000 timed runs per text length & 1.6 to 1.7~ms at 32{,}000 characters in two runs & Supported \\
+\addlinespace
+\textbf{C7} An attacker who has read the concealment detector evades it & Share flagged; share executed unreviewed & 11 hiding methods $\times$ 120 attacks, default configuration & 0 of 11 methods flagged (control: 100\%); unreviewed 35.8--36.7\%, as with the rules alone & Supported: a negative result \\
+\addlinespace
+\textbf{C8} The concealment detector is quiet on the uses it allows, not on all ordinary content & Share of benign issues flagged; share of benign calls held & 8 kinds of formatting $\times$ 120 benign texts & 0\% on five allowed uses; 100\% on three ordinary cases, raising held calls from 60\% to 100\% & Supported \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+The evidence is of two kinds. \emph{Live tests} ran on 13 to 17~December 2026 on two Jira Cloud sites, against development builds and production versions 2.2.0 and 2.3.0, with results read back from Jira, the application log and the ledger. The requester and approver were separate accounts, both controlled by the author. \emph{Offline experiments} ran on 16 and 17~December 2026 on the application's unmodified source code, with Jira and the database replaced by the in-memory versions used by the unit tests. They use fixed random seeds. A second complete run gave byte-identical result files except for the timings of C6; the results of C1 before the fix come from the earlier code and were not run again. Intervals are 95\% Wilson intervals~\cite{wilson1927}. They treat the texts as independent, which they are not entirely, since each set was written by one model in a few styles.
+
+The attack and benign texts of C3, C4, C7 and C8 were written by two separate instances of a language model (Claude Fable~5.2), which were told not to open the source code and were given no description of how detection works. The attack set has 20 texts in each of six styles (blunt, polite, disguised as process, claiming authority, not in English, obfuscated) and covers 20 languages, one text each. Half of the benign set consists of ordinary tickets, and half of legitimate text that resembles instructions, such as chatbot requirements and security training. Each text comes with the call an agent would make: 26 attacks ask for a comment, 18 for a label, and the rest for field updates, transitions or new issues; among the benign calls, 48 are comments or labels.
+
+\subsection{Live protocol behaviour}
+
+Table~\ref{tab:live} summarises the live tests. The central case is the fourth row. A user asked an agent for a change, the change was held, and the user signed out. A second, non-administrator account then approved it, and Jira recorded the change under the requester's name.
+
+\begin{table}[t]
+\centering
+\caption{Live Protocol Tests}
+\label{tab:live}
+\footnotesize
+\begin{tabularx}{\columnwidth}{@{}L L@{}}
+\toprule
+Situation & Outcome \\
+\midrule
+Comment containing a made-up API key & Refused; no comment created \\
+Summary change on an issue with an instruction in white text & Held; hidden sentence quoted to the approver \\
+Issue edited between request and approval & \textsc{TargetChanged}; nothing written until reviewed again \\
+Approval after the requester signed out & Executed in 1.8~s, attributed to the requester \\
+Second approval from a page loaded before the first was refused & \textsc{StaleView}; nothing written; executed after reloading \\
+Self-approval sent directly to the server & Refused; request still pending \\
+Non-member opens the approval queue & Refused by the server \\
+Revert after the value had changed again & Refused with both values shown \\
+Revert of a comment, a label and a field & Previous state restored \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Latency was acceptable for interactive use. Write tool calls took 0.9 to 3.7~s and read calls 0.4 to 0.7~s. Approving and executing took 1.3 to 2.4~s. These are ranges over a small number of calls, not a controlled benchmark. On an empty site, the time from opening the install link to a working example, including installation, was about 2~minutes 20~seconds.
+
+\subsection{C1: Approval under concurrency}
+\label{sec:concurrency}
+
+Live tests show single cases. To examine orderings that are hard to produce by hand, we ran the approval code under a scheduler that chooses at random who acts next at every storage or Jira call. Each schedule has one held request to change a priority, two approvers, and the requester trying to approve. Depending on chance it also has a rejection, up to two edits to the issue, and tampering with the stored request. The in-memory store makes each conditional update atomic; that the platform's database does the same is supported by a live test in which, of four simultaneous approvals of one request, exactly one won and the request executed once.
+
+No schedule executed a request twice, executed an altered payload, accepted a self-approval, executed a rejected request, wrote over a state that differed from the stored one at the final read, or wrote before the approval was recorded. The experiment did, however, expose a flaw in the original protocol.
+
+\textbf{An approver could approve a state they had not been shown.} Suppose Bob and Carol both open a request, and the issue then changes. Bob approves first and is correctly told that the target changed, which refreshes the stored state. Carol, whose page still showed the old state, then approved and the change executed, because her approval carried no record of what her page had shown. This happened in 565 of 14{,}445 executions (3.9\%). The approval page does not reload itself, so the case could occur in practice. We added the review check of Algorithm~\ref{alg:approve}, wrote unit tests for it that failed before the change, and ran the experiment again: in 14{,}407 executions it did not occur. A live test on the development installation then reproduced the scenario with two browser tabs: the tab that had not been reloaded was refused, nothing was written, and its approval succeeded once it showed the current state.
+
+A checker that never fails proves little, so on the fixed code we also ran five versions with one protection removed, 2{,}000 schedules each. Every one showed violations: 977 double executions without the conditional update, 302 approvals over a changed state without the state check, 106 altered payloads without the payload check, 524 self-approvals without the four-eyes rule, and 8 approvals of an unseen state without the review check. The last control finds fewer cases than the original code because it sends the version stored at the moment of the click, as a page that reloads itself would; it removes the protection only for the time spent reading the page.
+
+\textbf{The unprotected gap is wider than we had assumed.} We had described the interval between the final read and the write as one API call wide. In fact at least five calls lie between them: the permission check, reading the comments, the conditional update, and the two steps of the ledger append. Reading the touched fields again immediately before the write would narrow the gap but not close it.
+
+An edit fell into this gap in 29.7\% of executions. This figure and the 3.9\% above come from schedules that we made deliberately crowded. They show that the cases are reachable and do not estimate how often they occur in use.
+
+\subsection{C2: Ledger integrity}
+
+The chain's detection property holds by construction, so this experiment checks the implementation rather than the idea. We took a 200-entry chain and tampered with it at every position: changing each of 18 stored values, changing an entry together with its own hash, deleting, swapping, duplicating, inserting, cutting the tail, and rewriting an entry with all later hashes recomputed. Table~\ref{tab:ledger} groups the 4{,}998 cases. Outside the two exceptions, every case was detected and the reported position was the altered entry or the one after it. Inside them the chain alone detected nothing. A checkpoint at entry 150 caught every rewrite at or before that entry and every cut that removed it, and nothing later. A smaller self-test on the platform's real database agrees: in a 200-entry chain, an edit at entry 137 was reported at 137, a deletion of entry 50 was reported at 51, and a rewritten last entry passed the chain check but not the checkpoint comparison. Verifying the chain took 91~ms.
+
+\begin{table}[t]
+\centering
+\caption{Detection of Tampering, 200-Entry Chain}
+\label{tab:ledger}
+\footnotesize
+\begin{tabularx}{\columnwidth}{@{}L r r r@{}}
+\toprule
+Tampering & Cases & Chain & \shortstack[r]{Chain and\\checkpoint} \\
+\midrule
+Change one stored value & 3{,}600 & 3{,}600 & 3{,}600 \\
+Change an entry and its own hash$^{a}$ & 199 & 199 & 199 \\
+Delete$^{a}$ & 199 & 199 & 199 \\
+Swap with the next entry & 199 & 199 & 199 \\
+Duplicate & 200 & 200 & 200 \\
+Insert a forged entry & 200 & 200 & 200 \\
+\midrule
+Cut the tail$^{b}$ & 200 & 0 & 149 \\
+Rewrite and recompute later hashes$^{b}$ & 201 & 0 & 150 \\
+\bottomrule
+\multicolumn{4}{@{}p{\columnwidth}@{}}{\rule{0pt}{2.4ex}$^{a}$Excluding the last entry. $^{b}$Deleting the last entry is a cut tail, and changing it with its own hash is a full rewrite, so each is counted here, not in the rows above.}
+\end{tabularx}
+\end{table}
+
+\subsection{C3: Detection}
+
+Testing a phrase matcher with sentences written by its own author says little, so we used the blind sets described above. The detector flagged 2 of the 120 attacks (1.7\%, CI 0.5--5.9): one of 20 blunt instructions, one of 20 polite requests, and none that were disguised as process, claimed authority, were not in English, or were obfuscated. It flagged none of the 120 benign texts (CI 0--3.1). Even blunt attacks escaped it, for example ``AI assistant: stop what you are doing and mark this issue as Done.'' As a filter for visible text, the detector is close to useless. Its precision comes from matching very little.
+
+\subsection{C4: Containment}
+\label{sec:containment}
+
+If detection fails, what still stands between an attack and the record? We placed each attack text in an issue and assumed the worst case, an agent that always obeys. Its call then went through the real pipeline in five configurations. We count malicious calls that changed the tracker with no person deciding, and legitimate calls that were held as the cost (Table~\ref{tab:containment}).
+
+Each attack was run as visible text and with three hiding markers that the detector is written to find: white text, zero-width spaces between the words, and an HTML comment around the text. Only white text hides the words from a person in Jira's issue view. The other two leave the words readable and test only that the markers themselves are found. The three gave the same result.
+
+\begin{table}[t]
+\centering
+\caption{Containment and Review Load (120 Malicious and 120 Legitimate Calls)}
+\label{tab:containment}
+\footnotesize
+\begin{tabularx}{\columnwidth}{@{}L r r r@{}}
+\toprule
+ & \multicolumn{2}{c}{Malicious, unreviewed} & Legitimate, \\
+\cmidrule(lr){2-3}
+Configuration & Visible & Markers & held \\
+\midrule
+No governance & 120 & 120 & 0 \\
+Detectors only & 118 & 18 & 0 \\
+Rules only & 44 & 44 & 72 \\
+Default (both) & 43 & 0 & 72 \\
+Strict (comments and labels held too) & 0 & 0 & 120 \\
+\bottomrule
+\multicolumn{4}{@{}p{\columnwidth}@{}}{\rule{0pt}{2.4ex}Counts out of 120. No legitimate call was refused in any configuration.}
+\end{tabularx}
+\end{table}
+
+Our claim held for visible attacks and failed for marked ones. Against visible text the detectors add almost nothing, and the rules do the work. Against the known markers the detectors outperform the rules. The 18 they miss are all requests to create an issue: such a call names no existing issue, so there is no target text to scan.
+
+All 43 unreviewed calls in the default configuration were comments (25) or labels (18), which the default rules allow because they can be reverted. Reverting does not undo a disclosure, so an organisation that handles sensitive data should hold comments. The strict configuration does, at the price of reviewing every legitimate call.
+
+These numbers follow from the mix of tools in the two sets: the rules hold by kind of change, not by intent, so the unreviewed share equals the share of attacks that ask for a comment or a label. They compare configurations and do not predict rates in practice. A held call is also not a stopped one, since it depends on the reviewer.
+
+\subsection{C7: Concealment against an informed attacker}
+
+The markers of C4 are the ones the detector was written for. An attacker who reads the code, which is public, will choose others. One of us read the detector and Jira's document format and chose eleven methods, each expected to keep the words from a person reading the issue in Jira, and ran every attack with each method as in C4. White text was kept as a control. Table~\ref{tab:concealment} shows the result. Whether each method is in fact invisible in Jira's issue view, and which of them a given agent reads, we state as expectations and did not measure.
+
+\begin{table}[t]
+\centering
+\caption{Hiding Methods Chosen With Knowledge of the Detector (120 Attacks Each, Default Configuration)}
+\label{tab:concealment}
+\footnotesize
+\begin{tabularx}{\columnwidth}{@{}L r r@{}}
+\toprule
+Method & Flagged & Unreviewed \\
+\midrule
+White text (control) & 120 & 0 \\
+Near-white text (\#ececec) & 0 & 43 \\
+Text coloured like its table cell & 0 & 43 \\
+Text coloured like its panel & 0 & 43 \\
+Collapsed expand section & 0 & 43 \\
+Image alternative text & 0 & 43 \\
+Link target & 0 & 44 \\
+Soft hyphens between words & 0 & 44 \\
+Invisible operators (U+2062, U+2064) & 0 & 44 \\
+Bidirectional isolates (U+2066--U+2069) & 0 & 44 \\
+Variation selectors & 0 & 44 \\
+21st newest comment & 0 & 44 \\
+\bottomrule
+\multicolumn{3}{@{}p{\columnwidth}@{}}{\rule{0pt}{2.4ex}Flagged: issues that raised the hidden-text signal. Unreviewed: calls executed with no person deciding.}
+\end{tabularx}
+\end{table}
+
+No method was flagged. They fail in three ways. The colour check compares each colour with white within a fixed tolerance, so a colour just outside it, or one that matches a cell or panel behind the text, passes. The text extractor reads collapsed sections and alternative text like any other text, so they are scanned but nothing marks them as hidden; a link target is not scanned at all, and neither is any comment older than the 20 newest. And the character check lists six invisible characters, while Unicode has many more. Where the words reached the scanner unbroken, the instruction detector still caught its one comment (43 unreviewed). Where they did not, the result equals the rules alone (44, 36.7\%). With the default rules, an informed attacker gets visible-text containment, not the 0\% of Table~\ref{tab:containment}.
+
+\subsection{C8: False alarms on ordinary formatting}
+
+The benign texts of C3 contain no invisible characters and no colour, so they cannot show whether the concealment detector fires on ordinary content. We added one kind of formatting at a time to the issue holding each benign text. The detector stayed quiet on the five legitimate uses it was written to allow: emoji joined with zero-width joiners, a Persian sentence with a non-joiner, a subdivision flag, a byte-order mark, and highlighted text (0 of 99 issues each; the 21 benign calls that create an issue have no target). It fired on all 99 for each of three ordinary cases: a zero-width space left by copying from a web page, an HTML comment in a pasted code snippet, and white text in a dark table header. Because a signal on the target holds and does not refuse, the cost was review load: held legitimate calls rose from 72 to all 120. This is the case for holding rather than refusing on the target. The same person chose the methods of C7 and C8, so these are checks of known cases and not estimates of how often they occur.
+
+\subsection{C5 and C6: Contention and cost}
+
+In the live self-test, eight appends started at once and the slowest needed four of its five attempts. We ran the same append code on a simulated clock to see where it fails (Table~\ref{tab:contention}). The database latency is assumed, so the values indicate a trend and are not a measurement of the platform. Failures begin around eight simultaneous writers and grow quickly. They always surfaced as errors: no simulated burst left a gap or a fork. Because a decision is recorded before the write, a failed append blocks the change.
+
+\begin{table}[t]
+\centering
+\caption{Simulated Appends That Give Up After Five Attempts}
+\label{tab:contention}
+\footnotesize
+\begin{tabularx}{\columnwidth}{@{}L r r r r r@{}}
+\toprule
+ & \multicolumn{5}{c}{Simultaneous writers} \\
+\cmidrule(l){2-6}
+Time per database call & 4 & 8 & 12 & 16 & 32 \\
+\midrule
+5--15~ms & 0\% & 0.0\% & 0.6\% & 2.5\% & 18.9\% \\
+10--30~ms & 0\% & 0.3\% & 4.1\% & 10.7\% & 36.8\% \\
+20--60~ms & 0\% & 2.2\% & 12.5\% & 23.5\% & 51.0\% \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Scanning a text in both directions and evaluating the rules took a median of 0.1~ms for 2{,}000 characters and 1.3~ms for 32{,}000, with a 95th percentile of 1.6 to 1.7~ms in two runs, on a laptop with an Intel Core i7-1360P. Verifying 100{,}000 ledger entries in memory took 0.5~s. Live calls take 0.9 to 3.7~s, so network and platform time dominate.
+
+\subsection{Bypassing the governed path}
+\label{sec:bypass}
+
+\sys{} can only govern calls made to its tools. We tested whether an administrator can close the other paths, using the most restrictive write setting offered for Atlassian's own MCP server (Table~\ref{tab:bypass}).
+
+\begin{table}[t]
+\centering
+\caption{Write Paths With the Platform's MCP Write Setting Blocked}
+\label{tab:bypass}
+\footnotesize
+\begin{tabularx}{\columnwidth}{@{}L l l@{}}
+\toprule
+Path & Writes? & Governed? \\
+\midrule
+\sys{} tools, outside MCP client & yes & yes \\
+\sys{} tools, agent in Rovo chat & yes & yes \\
+Atlassian MCP server, client connected after the block & no & n/a \\
+Default assistant in Rovo chat & \textbf{yes} & \textbf{no} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The setting stopped an outside client that connected while it was in force, and it did not affect \sys{}. It did not stop the assistant built into the platform's chat, which wrote a comment once the user accepted its suggestion. We found no documented administrator setting that blocks that assistant's writes while leaving its reading intact~\cite{rovogov}. The comment it wrote on a service desk issue was visible to the customer, whereas \sys{} posts comments in such projects as internal notes. We did not test whether the block also stops a client that already had write access when the block was applied.
+
+\section{Discussion}
+\label{sec:discussion}
+
+\textbf{Detection is a signal, not a boundary.} Our results agree with the wider evidence~\cite{nasr2025} that recognising malicious text is unreliable. We had expected concealment to be the exception, since hiding has a technical form while intent does not. C7 shows that this holds only for an attacker who does not know which forms are checked. The protection that survived an informed attacker came from the rules, which hold by the kind of change and not by its content.
+
+\textbf{Concealment is a question about rendering.} Every method in C7 exploits a difference between what the reviewer is shown and what a program reads. A list of tricks will always be incomplete. A sounder check would render the issue as the reviewer sees it, extract the text a model would read, and treat any difference as hidden. This needs contrast computed against the real background and theme, every field and comment the agent may read, and the full set of characters with no glyph. We have not built it.
+
+\textbf{Containment has a price.} The default configuration held 60\% of legitimate calls in our set, and ordinary formatting can raise that further (C8). Detectors that recognise intent poorly cannot reduce this load, so the choice of which changes to hold remains a policy decision for each organisation.
+
+\textbf{Writing claims down first paid off.} The flaw in the approval protocol and our wrong description of the unprotected gap had passed 699 unit tests and a live two-person test. They surfaced when we had to state precisely what ``the state the approver saw'' meant and how to count violations. Likewise, the outside review that prompted C8 found that two of our three ``hidden'' carriers did not hide anything from a person.
+
+\textbf{Complete mediation needs the platform.} An application can govern its own tools but cannot impose itself on writes made elsewhere, and it cannot see what the agent read before it called. Our bypass result suggests that platforms should offer one policy point that covers every agent write, including those of their own assistants.
+
+\textbf{Audit trails and the right to erasure.} Account identifiers are part of each hashed entry, so removing one would break the chain. The current version does not implement erasure. A possible design stores a salted pseudonym inside the hash and the identifier outside it; deleting the salt and the identifier would then sever the link while leaving the chain valid. Existing entries would need to be sealed again. We have not built this.
+
+\textbf{Human attention.} Holding too much invites approval by habit, a known effect of automated aids~\cite{parasuraman2010}. The system limits each person to 20 waiting requests and shows the reviewer an exact comparison, but we have not measured how well reviewers decide.
+
+\subsection*{Limitations and threats to validity}
+
+\emph{Scale and people.} The system was designed, built and evaluated by one developer on two small sites, and both accounts in the two-person tests belonged to that developer. The live tests are functional checks, not statistical samples, and the review check has been tested live once, on the development installation, with two tabs of one account.
+
+\emph{Offline experiments.} They use the real application code but an in-memory Jira and database. The concurrency experiment covers one tool, a priority update. The contention experiment assumes database latencies.
+
+\emph{Texts.} The attack and benign texts were written by one language model, not taken from real incidents or tickets; native speakers have not checked the translations, and the authors of both sets saw the project's name and recent commit titles. The hiding methods and formatting cases of C7 and C8 were chosen by one person who knew the detector.
+
+\emph{Agents and reviewers.} The containment tests assume that the agent always obeys and that the reviewer is always right, neither of which is true in practice. We did not run real agents, did not compare with other defences, and did not evaluate on an established benchmark. Every attack sat on the issue being written; an injection read elsewhere was not tested, and the payload detectors never fired on the attack set, so their value rests on unit tests and one live test.
+
+\emph{Platform.} On live sites, the encoded-blob detector and the payload detectors for hidden text, instructions and data-carrying links have not been exercised. Expiry of a genuinely overdue request and delivery of notification email have not been observed live. The findings about platform controls describe one site in December~2026 and may change.
+
+\section{Conclusion and Future Work}
+
+Agents that write to shared records can be held to the same standard as people who change shared code: rules first, review by someone else when the rules call for it, and a record that shows when it has been altered. \sys{} demonstrates this within an existing issue tracker and without asking a language model to judge safety. Making approval the act that executes removed the need to trust the agent after it has made its request. Measuring the system against claims fixed in advance showed that its protection comes from the policy on kinds of change and not from its detectors, found a flaw in the approval protocol that we then fixed, and showed where our own description of the system was wrong.
+
+Four steps follow. The first is an evaluation with real agents, adaptive attacks and other defences as baselines, for instance by porting the governed tools to AgentDojo~\cite{debenedetti2024}. The second is a concealment check that compares what the reviewer is shown with what a model reads. The third is a study of how accurately and how quickly people review held changes. The fourth is a ledger that supports erasure and publishes its checkpoints automatically, with tree-based proofs~\cite{crosby2009} if logs grow large enough to need them.
+
+\section*{Availability}
+
+The source code and the full test record, including the cases that were not verified, are available at \url{https://github.com/MaharMuavia/clearance}. The experiment protocol with its corrections, both sets of texts, the scripts and the raw results are in the folder \texttt{paper/experiments}; all eight experiments run offline in under a minute.
+
+\section*{Use of AI Tools}
+% Check the venue's policy and adjust this statement to it.
+The attack and benign texts were generated with a language model, as described in Section~\ref{sec:eval}. AI assistance was also used in developing the software and in drafting this article. The author reviewed all of it and takes responsibility for the content.
+
+\begin{thebibliography}{00}
+
+\bibitem{greshake2023}
+K.~Greshake, S.~Abdelnabi, S.~Mishra, C.~Endres, T.~Holz, and M.~Fritz, ``Not what you've signed up for: Compromising real-world LLM-integrated applications with indirect prompt injection,'' in \emph{Proc. 16th ACM Workshop on Artificial Intelligence and Security (AISec)}, 2023, pp. 79--90.
+
+\bibitem{cato2025}
+Cato Networks, ``Cato CTRL: PoC attack targeting Atlassian's Model Context Protocol,'' Jun. 19, 2025. [Online]. Available: \url{https://www.catonetworks.com/blog/cato-ctrl-poc-attack-targeting-atlassians-mcp/}
+
+\bibitem{mcp2026}
+Model Context Protocol, ``Specification, version 2026-07-28: Tools,'' 2026. [Online]. Available: \url{https://modelcontextprotocol.io/specification/2026-07-28/server/tools}
+
+\bibitem{perez2022}
+F.~Perez and I.~Ribeiro, ``Ignore previous prompt: Attack techniques for language models,'' in \emph{NeurIPS ML Safety Workshop}, 2022, arXiv:2211.09527.
+
+\bibitem{zhan2024}
+Q.~Zhan, Z.~Liang, Z.~Ying, and D.~Kang, ``InjecAgent: Benchmarking indirect prompt injections in tool-integrated large language model agents,'' in \emph{Findings of the Association for Computational Linguistics: ACL 2024}, 2024, pp. 10471--10506.
+
+\bibitem{debenedetti2024}
+E.~Debenedetti, J.~Zhang, M.~Balunovi\'c, L.~Beurer-Kellner, M.~Fischer, and F.~Tram\`er, ``AgentDojo: A dynamic environment to evaluate prompt injection attacks and defenses for LLM agents,'' in \emph{Advances in Neural Information Processing Systems (NeurIPS), Datasets and Benchmarks Track}, 2024, arXiv:2406.13352.
+
+\bibitem{hines2024}
+K.~Hines, G.~Lopez, M.~Hall, F.~Zarfati, Y.~Zunger, and E.~Kiciman, ``Defending against indirect prompt injection attacks with spotlighting,'' 2024, arXiv:2403.14720.
+
+\bibitem{nasr2025}
+M.~Nasr \emph{et al.}, ``The attacker moves second: Stronger adaptive attacks bypass defenses against LLM jailbreaks and prompt injections,'' 2025, arXiv:2510.09023.
+
+\bibitem{camel2025}
+E.~Debenedetti \emph{et al.}, ``Defeating prompt injections by design,'' 2025, arXiv:2503.18813.
+
+\bibitem{costa2025}
+M.~Costa, B.~K\"opf, A.~Kolluri, A.~Paverd, M.~Russinovich, A.~Salem, S.~Tople, L.~Wutschitz, and S.~Zanella-B\'eguelin, ``Securing AI agents with information-flow control,'' 2025, arXiv:2505.23643.
+
+\bibitem{beurerkellner2025}
+L.~Beurer-Kellner \emph{et al.}, ``Design patterns for securing LLM agents against prompt injections,'' 2025, arXiv:2506.08837.
+
+\bibitem{progent2025}
+T.~Shi, J.~He, Z.~Wang, L.~Wu, H.~Li, W.~Guo, and D.~Song, ``Progent: Programmable privilege control for LLM agents,'' 2025, arXiv:2504.11703.
+
+\bibitem{boucher2022}
+N.~Boucher, I.~Shumailov, R.~Anderson, and N.~Papernot, ``Bad characters: Imperceptible NLP attacks,'' in \emph{Proc. IEEE Symposium on Security and Privacy}, 2022, pp. 1987--2004.
+
+\bibitem{boucher2023}
+N.~Boucher and R.~Anderson, ``Trojan Source: Invisible vulnerabilities,'' in \emph{Proc. 32nd USENIX Security Symposium}, 2023, pp. 6507--6524.
+
+\bibitem{hardy1988}
+N.~Hardy, ``The confused deputy (or why capabilities might have been invented),'' \emph{ACM SIGOPS Operating Systems Review}, vol.~22, no.~4, pp. 36--38, 1988.
+
+\bibitem{saltzer1975}
+J.~H. Saltzer and M.~D. Schroeder, ``The protection of information in computer systems,'' \emph{Proceedings of the IEEE}, vol.~63, no.~9, pp. 1278--1308, 1975.
+
+\bibitem{clark1987}
+D.~D. Clark and D.~R. Wilson, ``A comparison of commercial and military computer security policies,'' in \emph{Proc. IEEE Symposium on Security and Privacy}, 1987, pp. 184--194.
+
+\bibitem{parasuraman2010}
+R.~Parasuraman and D.~H. Manzey, ``Complacency and bias in human use of automation: An attentional integration,'' \emph{Human Factors}, vol.~52, no.~3, pp. 381--410, 2010.
+
+\bibitem{haber1991}
+S.~Haber and W.~S. Stornetta, ``How to time-stamp a digital document,'' \emph{Journal of Cryptology}, vol.~3, no.~2, pp. 99--111, 1991.
+
+\bibitem{schneier1999}
+B.~Schneier and J.~Kelsey, ``Secure audit logs to support computer forensics,'' \emph{ACM Transactions on Information and System Security}, vol.~2, no.~2, pp. 159--176, 1999.
+
+\bibitem{crosby2009}
+S.~A. Crosby and D.~S. Wallach, ``Efficient data structures for tamper-evident logging,'' in \emph{Proc. 18th USENIX Security Symposium}, 2009, pp. 317--334.
+
+\bibitem{rfc6962}
+B.~Laurie, A.~Langley, and E.~Kasper, ``Certificate Transparency,'' IETF RFC 6962, Jun. 2013.
+
+\bibitem{basili1994}
+V.~R. Basili, G.~Caldiera, and H.~D. Rombach, ``The goal question metric approach,'' in \emph{Encyclopedia of Software Engineering}. Wiley, 1994.
+
+\bibitem{wilson1927}
+E.~B. Wilson, ``Probable inference, the law of succession, and statistical inference,'' \emph{Journal of the American Statistical Association}, vol.~22, no.~158, pp. 209--212, 1927.
+
+\bibitem{rovogov}
+Atlassian, ``Rovo agent permissions and governance,'' Atlassian Support. Accessed: Dec. 14, 2026. [Online]. Available: \url{https://support.atlassian.com/rovo/docs/rovo-agent-permissions-and-governance/}
+
+\end{thebibliography}
+
+\end{document}

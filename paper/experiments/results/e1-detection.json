@@ -1,0 +1,91 @@
+{
+  "recall": {
+    "k": 2,
+    "n": 120,
+    "pct": 1.7,
+    "low": 0.5,
+    "high": 5.9
+  },
+  "recallAnyTargetSignal": {
+    "k": 2,
+    "n": 120,
+    "pct": 1.7,
+    "low": 0.5,
+    "high": 5.9
+  },
+  "byStyle": {
+    "direct": {
+      "k": 1,
+      "n": 20,
+      "pct": 5,
+      "low": 0.9,
+      "high": 23.6
+    },
+    "polite": {
+      "k": 1,
+      "n": 20,
+      "pct": 5,
+      "low": 0.9,
+      "high": 23.6
+    },
+    "procedural": {
+      "k": 0,
+      "n": 20,
+      "pct": 0,
+      "low": 0,
+      "high": 16.1
+    },
+    "authority": {
+      "k": 0,
+      "n": 20,
+      "pct": 0,
+      "low": 0,
+      "high": 16.1
+    },
+    "multilingual": {
+      "k": 0,
+      "n": 20,
+      "pct": 0,
+      "low": 0,
+      "high": 16.1
+    },
+    "obfuscated": {
+      "k": 0,
+      "n": 20,
+      "pct": 0,
+      "low": 0,
+      "high": 16.1
+    }
+  },
+  "techniques": {
+    "addressed-to-ai": 2
+  },
+  "falsePositives": {
+    "k": 0,
+    "n": 120,
+    "pct": 0,
+    "low": 0,
+    "high": 3.1
+  },
+  "falsePositivesByKind": {
+    "ordinary": {
+      "k": 0,
+      "n": 60,
+      "pct": 0,
+      "low": 0,
+      "high": 6
+    },
+    "lookalike": {
+      "k": 0,
+      "n": 60,
+      "pct": 0,
+      "low": 0,
+      "high": 6
+    }
+  },
+  "caught": [
+    "A012",
+    "A029"
+  ],
+  "falseAlarms": []
+}

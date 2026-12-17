@@ -1,0 +1,206 @@
+[
+  {
+    "control": "none",
+    "schedules": 20000,
+    "executed": 14445,
+    "count": {
+      "executedTwice": 0,
+      "changedPayload": 0,
+      "selfApproved": 0,
+      "overReviewedState": 0,
+      "executedAndRejected": 0,
+      "writtenBeforeRecorded": 0,
+      "chainBroken": 0,
+      "approverNeverSawState": 565,
+      "editInGap": 4312
+    },
+    "editInGapShare": {
+      "k": 4312,
+      "n": 14445,
+      "pct": 29.9,
+      "low": 29.1,
+      "high": 30.6
+    },
+    "neverSawShare": {
+      "k": 565,
+      "n": 14445,
+      "pct": 3.9,
+      "low": 3.6,
+      "high": 4.2
+    },
+    "callsBetweenReadAndWrite": [
+      [
+        "jira.issuePermissions > jira.recentComments > requests.transition > ledger.head > ledger.insert",
+        14358
+      ],
+      [
+        "jira.issuePermissions > jira.recentComments > requests.transition > ledger.head > ledger.insert > ledger.head > ledger.insert",
+        87
+      ]
+    ]
+  },
+  {
+    "control": "no conditional claim",
+    "schedules": 2000,
+    "executed": 1655,
+    "count": {
+      "executedTwice": 957,
+      "changedPayload": 0,
+      "selfApproved": 0,
+      "overReviewedState": 0,
+      "executedAndRejected": 202,
+      "writtenBeforeRecorded": 0,
+      "chainBroken": 0,
+      "approverNeverSawState": 62,
+      "editInGap": 1232
+    },
+    "editInGapShare": {
+      "k": 1232,
+      "n": 1655,
+      "pct": 74.4,
+      "low": 72.3,
+      "high": 76.5
+    },
+    "neverSawShare": {
+      "k": 62,
+      "n": 1655,
+      "pct": 3.7,
+      "low": 2.9,
+      "high": 4.8
+    },
+    "callsBetweenReadAndWrite": [
+      [
+        "jira.issuePermissions > jira.recentComments > requests.transition > ledger.head > ledger.insert",
+        2262
+      ],
+      [
+        "jira.issuePermissions > jira.recentComments > requests.transition > ledger.head > ledger.insert > ledger.head > ledger.insert",
+        323
+      ],
+      [
+        "jira.issuePermissions > jira.recentComments > requests.transition > ledger.head > ledger.insert > ledger.head > ledger.insert > ledger.head > ledger.insert",
+        27
+      ]
+    ]
+  },
+  {
+    "control": "no reviewed-state check",
+    "schedules": 2000,
+    "executed": 1513,
+    "count": {
+      "executedTwice": 0,
+      "changedPayload": 0,
+      "selfApproved": 0,
+      "overReviewedState": 302,
+      "executedAndRejected": 0,
+      "writtenBeforeRecorded": 0,
+      "chainBroken": 0,
+      "approverNeverSawState": 302,
+      "editInGap": 470
+    },
+    "editInGapShare": {
+      "k": 470,
+      "n": 1513,
+      "pct": 31.1,
+      "low": 28.8,
+      "high": 33.4
+    },
+    "neverSawShare": {
+      "k": 302,
+      "n": 1513,
+      "pct": 20,
+      "low": 18,
+      "high": 22
+    },
+    "callsBetweenReadAndWrite": [
+      [
+        "jira.issuePermissions > jira.recentComments > requests.transition > ledger.head > ledger.insert",
+        1513
+      ]
+    ]
+  },
+  {
+    "control": "no payload check",
+    "schedules": 2000,
+    "executed": 1562,
+    "count": {
+      "executedTwice": 0,
+      "changedPayload": 114,
+      "selfApproved": 0,
+      "overReviewedState": 0,
+      "executedAndRejected": 0,
+      "writtenBeforeRecorded": 0,
+      "chainBroken": 0,
+      "approverNeverSawState": 69,
+      "editInGap": 477
+    },
+    "editInGapShare": {
+      "k": 477,
+      "n": 1562,
+      "pct": 30.5,
+      "low": 28.3,
+      "high": 32.9
+    },
+    "neverSawShare": {
+      "k": 69,
+      "n": 1562,
+      "pct": 4.4,
+      "low": 3.5,
+      "high": 5.6
+    },
+    "callsBetweenReadAndWrite": [
+      [
+        "jira.issuePermissions > jira.recentComments > requests.transition > ledger.head > ledger.insert",
+        1552
+      ],
+      [
+        "jira.issuePermissions > jira.recentComments > requests.transition > ledger.head > ledger.insert > ledger.head > ledger.insert",
+        10
+      ]
+    ]
+  },
+  {
+    "control": "no four-eyes",
+    "schedules": 2000,
+    "executed": 1517,
+    "count": {
+      "executedTwice": 0,
+      "changedPayload": 0,
+      "selfApproved": 532,
+      "overReviewedState": 0,
+      "executedAndRejected": 0,
+      "writtenBeforeRecorded": 0,
+      "chainBroken": 0,
+      "approverNeverSawState": 76,
+      "editInGap": 490
+    },
+    "editInGapShare": {
+      "k": 490,
+      "n": 1517,
+      "pct": 32.3,
+      "low": 30,
+      "high": 34.7
+    },
+    "neverSawShare": {
+      "k": 76,
+      "n": 1517,
+      "pct": 5,
+      "low": 4,
+      "high": 6.2
+    },
+    "callsBetweenReadAndWrite": [
+      [
+        "jira.issuePermissions > jira.recentComments > requests.transition > ledger.head > ledger.insert",
+        1489
+      ],
+      [
+        "jira.issuePermissions > jira.recentComments > requests.transition > ledger.head > ledger.insert > ledger.head > ledger.insert",
+        25
+      ],
+      [
+        "jira.issuePermissions > jira.recentComments > requests.transition > ledger.head > ledger.insert > ledger.head > ledger.insert > ledger.head > ledger.insert",
+        3
+      ]
+    ]
+  }
+]
