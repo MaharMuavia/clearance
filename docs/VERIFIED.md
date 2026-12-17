@@ -35,13 +35,13 @@ Every claim in `docs/DEVPOST.md`, in the order it appears there. README, JUDGES,
 | Rules can carry rate caps | Live (self-test) | Phase 1 exit test (rate-cap count) |
 | Approval executes at once, as the requester, after the agent has stopped and that person has signed out | Live | Phase 3 exit test; Fix 4 a (second run) |
 | The approval is bound to the payload and to the issue's state; if the issue changed, the approver reviews again | Live | Phase 3 exit test (`TARGET_CHANGED`) |
-| The approval is bound to the version of the request its approver was shown (`STALE_VIEW`) | Live (development 5.14.0) | Fix 9 |
+| The approval is bound to the version of the request its approver was shown (`STALE_VIEW`) | Live (development 5.14.0); deployed to production 2.3.0, not tested there | Fix 9 |
 | The ledger records decisions, approvals, executions, reverts, rule changes and settings changes, and never stores issue content | Live; Code (no content) | Phases 2, 3 and 6 exit tests; Phase 2 design point 10 |
 | The app verifies the chain and gives out checkpoints | Live | Phase 6 exit test; Fix 8 smoke test |
 | One-click revert for comments, labels and field updates, refused if the value has changed since | Live | Phase 3 exit test (`REVERT_CONFLICT`, field revert); Fix 4 e (comment, label) |
 | A read-only Auditor answers from ledger entries | Live | Phase 6 exit test; Fix 3 |
 | A test bench sends real calls through the same pipeline | Live | Phase 6 exit test; Fix 3 |
-| No server of its own, no external network permission, eligible for Runs on Atlassian | Code; Live (`forge eligibility`) | Fix 8: production 2.2.0 eligible |
+| No server of its own, no external network permission, eligible for Runs on Atlassian | Code; Live (`forge eligibility`) | Fix 8: production 2.2.0 eligible; Fix 9: production 2.3.0 eligible |
 | `rovo:mcp` exposes nine tools; two `rovo:agent` modules; admin page, global page, issue panel | Code; Live | Manifest; Phase 6 exit test |
 | Forge SQL has no transactions; appends use a unique sequence and retries; two approvers cannot both win | Docs (SDK); Live (self-test) | Go/no-go 6; Phase 1 exit test ("Four approvals of one held request at once: exactly one won") |
 | Offline impersonation runs the approved change as its requester; no Jira call runs as the app | Live; Code | Fix 4 a; Phase 2 design point 1 |
@@ -1026,7 +1026,9 @@ The claims table at the top of this file now marks the detectors that only unit 
 | Tab 2, not reloaded, approves | "Changed since you opened it, look again. This request has changed since your page loaded it, so nothing was executed." Jira still Low; no ledger entry. The tab then showed Low |
 | Tab 2 approves again | "Approved. The change has been made." Jira Medium; entries 122 approval and 123 execution; `get-request-status` executed, with the note |
 
-Before this fix the click in the fourth row would have executed the change over a state that tab had never shown. Production (2.2.0) does not have the fix yet.
+Before this fix the click in the fourth row would have executed the change over a state that tab had never shown.
+
+**Production** (17 Dec 2026, with the developer's agreement): `forge deploy -e production` deployed 2.3.0, "eligible for the Runs on Atlassian program". `forge install list`: both production installations (`one-atlas-kqqs` and `clearance-judge-test`) up to date, development 5.14.0 up to date. On the demo site's production installation the Approvals page opened (nothing pending), and a decided request (`65940c53`, CLSD-7) opened in full. The two-tab test was not repeated on production: it would need a hold and four-eyes switched off there.
 
 **Note for deploys:** the fix changes the resolver's input, so a page opened before a deploy gets `STALE_VIEW` on Approve until it is reloaded.
 

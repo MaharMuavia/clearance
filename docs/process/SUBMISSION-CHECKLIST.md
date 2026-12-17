@@ -53,7 +53,7 @@ The text for every field is in [../DEVPOST.md](../DEVPOST.md). Copy it section b
 | `npm run check` | 28 test files, 699 tests passed | Claude | Done |
 | `forge lint` | "No issues found." | Claude | Done |
 | `forge eligibility -e production` | "The version of your app [2.2.0] that's deployed to [production] is eligible for the Runs on Atlassian program." | Claude | Done |
-| Deploy to production | Not needed: no app code has changed since 2.2.0 was deployed at 04:33:47 UTC on 15 Dec 2026. | Claude | Done |
+| Deploy to production | Not needed: no app code has changed since 2.2.0 was deployed at 04:33:47 UTC on 15 Dec 2026. Fix 9 changed the code; 2.3.0 deployed on 17 Dec 2026 and reported eligible for Runs on Atlassian (`docs/VERIFIED.md`, Fix 9). | Claude | Done |
 | Smoke test on the Fix 3 site (`clearance-judge-test`) | The production build opened on Home with its data (2 cleared, 3 held, 1 refused, nothing waiting). Ledger > Verify chain: "Intact. 22 entries checked". | Claude | Done |
 | Claims table at the top of VERIFIED.md | Every DEVPOST.md claim, with how and where it is proven | Claude | Done |
 
