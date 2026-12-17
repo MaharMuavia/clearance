@@ -43,7 +43,7 @@ export function Decide({ request, onOutcome }: { request: Detail; onOutcome: (ou
   const id = useId();
   const [note, setNote] = useState('');
   const decide = useMutation({
-    mutationFn: (kind: 'approve' | 'reject') => (kind === 'approve' ? api.approve(request.id, note) : api.reject(request.id, note)),
+    mutationFn: (kind: 'approve' | 'reject') => (kind === 'approve' ? api.approve(request.id, note, request.reviewHash) : api.reject(request.id, note)),
     onSuccess: async (outcome) => {
       onOutcome(outcome);
       await client.invalidateQueries();

@@ -4,6 +4,7 @@ import type { StoredRule } from '../db/policy-repo';
 import type { Brief } from '../domain/board/brief';
 import type { Json } from '../domain/ledger/canonical';
 import { mayDecide } from '../domain/requests/authorize';
+import { reviewHash } from '../domain/requests/binding';
 import { displayDiff } from '../domain/requests/display-diff';
 import type { FieldDiff } from '../domain/requests/display-diff';
 import { isOverdue } from '../domain/requests/lifecycle';
@@ -146,6 +147,8 @@ export interface ApprovalDetail extends ApprovalItem {
   reversible: boolean;
   /** Whether the caller could approve this right now. */
   canDecide: boolean;
+  /** The fingerprint of what this view shows. Sent back with Approve; refused if the request has changed since. */
+  reviewHash: string;
   /** The review board's advice, or where it stands. Advisory: nothing acts on it. Null when this version does not ship the board. */
   board: BoardView | null;
 }
@@ -216,6 +219,7 @@ export async function approvalDetail(
     failureReason: request.failureReason,
     reversible: reversible(request.tool),
     canDecide: effectiveStatus(request, now) === 'pending' && mayDecide,
+    reviewHash: reviewHash(request),
     board: deps.boardAvailable ? boardView(await deps.briefs.get(request.id).catch(() => null), now) : null,
   };
 }

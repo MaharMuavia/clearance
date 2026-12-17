@@ -58,6 +58,8 @@ export interface ApprovalDetail extends ApprovalItem {
   failureReason: string | null;
   reversible: boolean;
   canDecide: boolean;
+  /** Sent back with Approve: the fingerprint of what this page shows. */
+  reviewHash: string;
   /** Null when this version does not ship the review board. */
   board: BoardView | null;
 }
@@ -366,7 +368,8 @@ export const api = {
   listApprovals: (filter: Filter) => call<{ ok: true; items: ApprovalItem[]; people: People } | Refusal>('listApprovals', { filter }),
   getApproval: (requestId: string) => call<{ ok: true; request: ApprovalDetail; people: People } | Refusal>('getApproval', { requestId }),
   listMine: () => call<{ ok: true; items: ApprovalItem[] } | Refusal>('listMine'),
-  approve: (requestId: string, note: string) => call<Outcome>('approve', { requestId, note }),
+  /** `seen` is the reviewHash of the request as the page showed it. */
+  approve: (requestId: string, note: string, seen: string) => call<Outcome>('approve', { requestId, note, seen }),
   reject: (requestId: string, note: string) => call<Outcome>('reject', { requestId, note }),
   revert: (seq: number) => call<Outcome>('revert', { seq }),
   listPolicies: () => call<PolicyList | Refusal>('listPolicies'),

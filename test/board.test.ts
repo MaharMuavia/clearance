@@ -9,6 +9,7 @@ import { runWriteTool } from '../src/pipeline/run';
 import { getApproval } from '../src/resolvers/views';
 import { adf } from './helpers/fake-jira';
 import { world } from './helpers/memory-stores';
+import { seenNow } from './helpers/review';
 import type { World } from './helpers/memory-stores';
 
 const ALICE = { accountId: 'acc-alice' };
@@ -126,7 +127,7 @@ describe('queueing the board when a change is held', () => {
     await run(id);
     (w.jira.issues.get('PROJ-1') as { priority: string }).priority = 'Low';
     w.jira.sessionIsAdmin = true;
-    const result = await approveRequest(w.deps, { requestId: id, note: 'ok' }, BOB);
+    const result = await approveRequest(w.deps, { requestId: id, note: 'ok', seen: seenNow(w, id) }, BOB);
     expect(result.code).toBe('TARGET_CHANGED');
     expect(w.queued).toEqual([id, id]);
     expect(w.briefs.get(id)).toMatchObject({ status: 'queued' });
@@ -389,7 +390,7 @@ describe('when something fails', () => {
   it('asks nobody about a request that is no longer pending', async () => {
     const id = await hold();
     w.jira.sessionIsAdmin = true;
-    await approveRequest(w.deps, { requestId: id, note: 'ok' }, BOB);
+    await approveRequest(w.deps, { requestId: id, note: 'ok', seen: seenNow(w, id) }, BOB);
     const outcome = await run(id);
     expect(outcome.status).toBe('unavailable');
     expect(llm.calls).toHaveLength(0);

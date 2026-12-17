@@ -3,6 +3,7 @@ import { resolverCaller } from '../src/actions/context';
 import { approveRequest } from '../src/pipeline/decide-request';
 import { runWriteTool } from '../src/pipeline/run';
 import { getApproval, listApprovals, whoAmI } from '../src/resolvers/views';
+import { seenNow } from './helpers/review';
 import { T0, world } from './helpers/memory-stores';
 import type { World } from './helpers/memory-stores';
 
@@ -81,7 +82,7 @@ describe('the approvals queue', () => {
 
   it('lists decided requests under their own filter', async () => {
     admin(true);
-    await approveRequest(w.deps, { requestId: id, note: 'ok' }, BOB);
+    await approveRequest(w.deps, { requestId: id, note: 'ok', seen: seenNow(w, id) }, BOB);
     const decided = await listApprovals(w.deps, { filter: 'decided' }, BOB);
     expect(decided.ok && decided.items[0]).toMatchObject({ id, status: 'executed', decidedBy: 'acc-bob' });
     expect(await listApprovals(w.deps, { filter: 'nonsense' }, BOB)).toMatchObject({ ok: false, code: 'INVALID_INPUT' });
@@ -112,6 +113,19 @@ describe('one request in full', () => {
     w.settings.fourEyes = false;
     const relaxed = await getApproval(w.deps, { requestId: id }, ALICE);
     expect(relaxed.ok && relaxed.request.canDecide).toBe(true);
+  });
+
+  it('carries the fingerprint of what it shows, which changes when the issue does', async () => {
+    admin(true);
+    const first = await getApproval(w.deps, { requestId: id }, BOB);
+    expect(first.ok && first.request.reviewHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(first.ok && first.request.reviewHash).toBe(seenNow(w, id));
+    const target = w.jira.issues.get('PROJ-1');
+    if (target === undefined) throw new Error('fixture');
+    target.summary = 'Renamed by a person';
+    await approveRequest(w.deps, { requestId: id, note: 'ok', seen: seenNow(w, id) }, BOB); // TARGET_CHANGED refreshes it
+    const second = await getApproval(w.deps, { requestId: id }, BOB);
+    expect(second.ok && second.request.reviewHash).not.toBe(first.ok && first.request.reviewHash);
   });
 
   it('lets the requester see their own request without being an approver', async () => {

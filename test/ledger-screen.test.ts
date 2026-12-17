@@ -8,6 +8,7 @@ import { runWriteTool } from '../src/pipeline/run';
 import { checkCheckpoint, ledgerMeta, queryLedger, verifyChainNow } from '../src/resolvers/ledger';
 import { toCsv } from '../static/ui-kit/src/csv';
 import { T0, world } from './helpers/memory-stores';
+import { seenNow } from './helpers/review';
 import type { World } from './helpers/memory-stores';
 
 const ALICE = { accountId: 'acc-alice' };
@@ -247,7 +248,7 @@ describe('how far back the Auditor looks', () => {
 describe('the Auditor tools', () => {
   it('answers what agents changed in a project, from real rows', async () => {
     admin(true);
-    await approveRequest(w.deps, { requestId: heldId, note: 'Fine.' }, BOB);
+    await approveRequest(w.deps, { requestId: heldId, note: 'Fine.', seen: seenNow(w, heldId) }, BOB);
     const result = await queryLedgerTool(w.deps, { project: 'proj', since: '7d' }, BOB);
     expect(result).toMatchObject({ status: 'ok', scope: 'all', count: 5, truncated: false });
     expect(result.summary).toMatchObject({ cleared: 1, held: 1, refused: 0, executedChanges: 2 });

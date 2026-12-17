@@ -76,10 +76,11 @@ There is no "execute" tool and nothing for the agent to redeem. When an approver
 
 1. checks the caller's role with Jira again (Jira admin, or member of the approvers group) and the four-eyes rule;
 2. recomputes the hash of the stored inputs and compares it with the one the hold was made with;
-3. reads the issue again, as the requester, and compares it with what the approver was shown. If it has changed, nothing is written: the request stays pending, the comparison is refreshed, and the approver reviews again;
-4. claims the request with one conditional `UPDATE`, so two approvers cannot both win;
-5. writes to Jira as the requester (`api.asUser(accountId)`, which is why the two Jira scopes allow impersonation);
-6. records the approval, the execution and the snapshot.
+3. checks that the request is still the version the approver's page showed. The page sends a fingerprint of the change and the issue state it displayed; if the stored request has changed since (for example because another approver's attempt found the issue changed and refreshed it), nothing runs and the approver looks again;
+4. reads the issue again, as the requester, and compares it with what the approver was shown. If it has changed, nothing is written: the request stays pending, the comparison is refreshed, and the approver reviews again;
+5. claims the request with one conditional `UPDATE`, so two approvers cannot both win;
+6. writes to Jira as the requester (`api.asUser(accountId)`, which is why the two Jira scopes allow impersonation);
+7. records the approval, the execution and the snapshot.
 
 ## Ledger
 
@@ -113,7 +114,7 @@ The content of a held change goes only to approvers and to the person who asked 
 
 - It governs its own tools. A write made another way does not pass through it. An organisation admin can block the write tools of Atlassian's own MCP server, and Clearance's tools keep working when they do. The assistant built into Rovo chat is not covered by that setting: it can still write to Jira when a person accepts its suggestion (tested 15 Dec 2026, `docs/VERIFIED.md`, "Fix 1").
 - It cannot identify which AI client is calling. The agent's name on an entry is self-reported, shown as such, and never used for a decision.
-- Between the last check of the issue and the write there is a window one API call wide, because Jira has no conditional write.
+- Between the last read of the issue and the write there is a window, because Jira has no conditional write. It is several calls wide, not one: a permission check, reading the comments, the conditional claim and the ledger append lie between them (measured in `paper/experiments`, 16 Dec 2026).
 - Transitions and created issues cannot be reverted. Comments, labels and field updates can, while their snapshot is kept (30 days by default).
 
 `docs/VERIFIED.md` records every platform fact this design relies on, with its source, and every test that was run live.

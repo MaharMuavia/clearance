@@ -35,6 +35,7 @@ Every claim in `docs/DEVPOST.md`, in the order it appears there. README, JUDGES,
 | Rules can carry rate caps | Live (self-test) | Phase 1 exit test (rate-cap count) |
 | Approval executes at once, as the requester, after the agent has stopped and that person has signed out | Live | Phase 3 exit test; Fix 4 a (second run) |
 | The approval is bound to the payload and to the issue's state; if the issue changed, the approver reviews again | Live | Phase 3 exit test (`TARGET_CHANGED`) |
+| The approval is bound to the version of the request its approver was shown (`STALE_VIEW`) | Live (development 5.14.0) | Fix 9 |
 | The ledger records decisions, approvals, executions, reverts, rule changes and settings changes, and never stores issue content | Live; Code (no content) | Phases 2, 3 and 6 exit tests; Phase 2 design point 10 |
 | The app verifies the chain and gives out checkpoints | Live | Phase 6 exit test; Fix 8 smoke test |
 | One-click revert for comments, labels and field updates, refused if the value has changed since | Live | Phase 3 exit test (`REVERT_CONFLICT`, field revert); Fix 4 e (comment, label) |
@@ -239,7 +240,7 @@ Design consequences worth knowing:
 2. **The approver's note is stored on the request, never in the ledger.** The ledger holds no free text.
 3. **Ledger rows for approval, rejection, target-changed and execution carry both people**: actor is the requester, approver is the person who decided.
 4. **A payload mismatch leaves the request pending.** It can then only be rejected or expire. It means the stored row was altered, so executing it is never right and silently closing it would hide the fact.
-5. **A window remains between the target check and the write.** Jira has no conditional write, so an edit that lands in the second between the re-read and the write is not seen. The window is one API call wide.
+5. **A window remains between the target check and the write.** Jira has no conditional write, so an edit that lands in the second between the re-read and the write is not seen. (Corrected in Fix 9: the window is several calls wide, not one.) The window is one API call wide.
 6. **What cannot be reverted**: transitions and created issues (`NOT_REVERSIBLE`), and a priority that was empty before (Jira cannot set it back to nothing). A label is removed only if the agent's call added it; a comment is deleted.
 7. **A minimal Custom UI page ships now, not in Phase 5.** A resolver can only be called from a UI module, and the exit test needs a real resolver call. The page (Apps > Clearance) has an Approvals queue, a request view with approve and reject, and an Agent changes list with revert. It loads no outside resource and uses no inline style or script. Phase 5 restyles it.
 8. **Every resolver re-checks the caller on the server.** The page only hides buttons; hiding is not the control.
@@ -1003,6 +1004,31 @@ The claims were aligned across the docs. These went further than the records sup
 - **VIDEO.md shot 8:** "a change an agent made can be reverted" became "a comment, label or field an agent changed can be reverted". The captions were regenerated.
 
 The claims table at the top of this file now marks the detectors that only unit tests cover: encoded blobs on the target, and hidden text, planted instructions and data-carrying links in the payload.
+
+## Fix 9: binding an approval to what its approver saw (16 Dec 2026)
+
+**Found by** the concurrency experiment for the paper (`paper/experiments/e4-approval.test.ts`), not by a live test. Two approvers open the same held request; the issue is then edited. The first approver's click is correctly answered `TARGET_CHANGED`, which refreshes the stored state. The second approver's page still shows the old state, and before this fix their click executed the change: the approve call carried nothing about what the page displayed. In 20,000 random schedules of the real approval code this happened in 565 of 14,445 executions. The approval page does not refresh itself, so the case could happen in the shipped app.
+
+**The fix.** `getApproval` (and the issue panel, which uses the same detail) now returns `reviewHash`: sha256 of the canonical JSON of the tool, the inputs and the stored state of the touched fields. The page sends it back as `seen` with Approve. The server compares it with the request as stored, after the payload check and before reading the issue, and refuses a mismatch or a missing value with `STALE_VIEW`: nothing is written, the request stays pending, nothing is added to the ledger, and the page reloads to show the request as it is. Reject does not need it. Files: `src/domain/requests/binding.ts`, `src/pipeline/decide-request.ts`, `src/resolvers/views.ts`, `static/app/src/api.ts`, `static/app/src/pages/ApprovalDetail.tsx`, `static/app/src/shared.tsx`.
+
+**Tests.** Six new unit tests, written first and seen failing: an approval from an older page after another approver's `TARGET_CHANGED` is refused; it executes once the page is loaded again; a missing or unknown fingerprint is refused; altered stored inputs are still reported as `PAYLOAD_MISMATCH`; reject does not need it; the view's fingerprint changes when the issue does. `npm run check`: 28 files, 705 tests passed. The same experiment after the fix: 0 of 14,407 executions. A control that sends the current fingerprint instead of the displayed one shows the case again (8 of 1,451), so the experiment can see it.
+
+**Also corrected:** the window between the last read of the issue and the write was described as one API call wide. The code makes at least five calls in between (permission check, comments, the conditional claim, and the two steps of the ledger append). `docs/ARCHITECTURE.md` now says so.
+
+**Live test** (17 Dec 2026, `one-atlas-kqqs.atlassian.net`, **development** installation, version 5.14.0, one admin account; four-eyes switched off for the test with the developer's agreement and switched back on after, chain intact at 124 entries):
+
+| Step | What happened |
+|---|---|
+| Hold | `update-field` priority Medium on CLSD-6 (then High) through the outside client, agent label "Stale-page live test": held by the site default, request `e5ebd305-2127-43ca-8c8e-1f868d5dc284`, entry 120 |
+| Two approvers open it | The request opened in two tabs; both showed Now High, After approval Medium |
+| The issue changes | Priority set to Low directly in Jira (REST, as the same user) |
+| Tab 1 approves | "Target changed, review again ... Changed: priority. Nothing was executed." The tab now showed Low. Entry 121 `target-changed` |
+| Tab 2, not reloaded, approves | "Changed since you opened it, look again. This request has changed since your page loaded it, so nothing was executed." Jira still Low; no ledger entry. The tab then showed Low |
+| Tab 2 approves again | "Approved. The change has been made." Jira Medium; entries 122 approval and 123 execution; `get-request-status` executed, with the note |
+
+Before this fix the click in the fourth row would have executed the change over a state that tab had never shown. Production (2.2.0) does not have the fix yet.
+
+**Note for deploys:** the fix changes the resolver's input, so a page opened before a deploy gets `STALE_VIEW` on Approve until it is reloaded.
 
 ## Corrections to the build prompt
 

@@ -102,6 +102,13 @@ function OutcomeText({ outcome }: { outcome: Outcome }) {
       </Notice>
     );
   }
+  if (outcome.code === 'STALE_VIEW') {
+    return (
+      <Notice tone="held" icon="alert">
+        <strong>Changed since you opened it, look again.</strong> {outcome.reason} The page below now shows the request as it is.
+      </Notice>
+    );
+  }
   return (
     <Notice tone={outcome.ok ? 'cleared' : 'refused'} icon={outcome.ok ? 'check' : 'alert'}>
       {outcome.reason}

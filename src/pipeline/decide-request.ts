@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { LedgerBody } from '../domain/ledger/chain';
 import { mayDecide } from '../domain/requests/authorize';
-import { boundCall, changedFields, sameTarget } from '../domain/requests/binding';
+import { boundCall, changedFields, reviewHash, sameTarget } from '../domain/requests/binding';
 import { isOverdue } from '../domain/requests/lifecycle';
 import type { HoldRequest, RequestStatus } from '../domain/requests/model';
 import { execute, prepare } from '../jira/executor';
@@ -20,6 +20,10 @@ import { executionDetail, targetHits } from './run';
  * update, records the approval, and performs the write as the requester. The agent that
  * asked plays no part and does not need to still exist.
  *
+ * The approval also names the version of the request the approver was shown (`seen`). If
+ * the stored request has changed since, for example because another approver's attempt found
+ * the issue changed and refreshed it, nothing runs until this approver has looked again.
+ *
  * Order matters. Everything that can refuse happens while the request is still pending;
  * the conditional update is the point of no return and only one caller gets past it; the
  * approval is in the ledger before Jira is touched.
@@ -30,6 +34,7 @@ export type DecideCode =
   | 'REJECTED'
   | 'FAILED'
   | 'TARGET_CHANGED'
+  | 'STALE_VIEW'
   | 'EXPIRED'
   | 'NOT_FOUND'
   | 'NOT_PENDING'
@@ -56,6 +61,8 @@ export interface DecideResult {
 const inputSchema = z.object({
   requestId: z.string().trim().min(1).max(64),
   note: z.string().trim().min(1, 'A note is required.').max(500),
+  /** The reviewHash of the request as the approver's page showed it. Checked only on approve. */
+  seen: z.unknown().optional(),
 });
 
 function errorCode(error: unknown): string {
@@ -89,7 +96,7 @@ function row(request: HoldRequest, approver: string, now: number, fields: Partia
 }
 
 type Gate =
-  | { ok: true; request: HoldRequest; approver: string; note: string; now: number }
+  | { ok: true; request: HoldRequest; approver: string; note: string; seen: unknown; now: number }
   | { ok: false; result: DecideResult };
 
 /** Everything approve and reject share: input, role, the request, and that it can still be decided. */
@@ -102,7 +109,7 @@ async function gate(deps: PipelineDeps, payload: unknown, caller: Caller | null,
   const parsed = inputSchema.safeParse(payload);
   if (!parsed.success) return stop('INVALID_INPUT', parsed.error.issues[0]?.message ?? 'Invalid input.');
   if (caller === null) return stop('NOT_APPROVER', 'You could not be identified, so nothing was decided.');
-  const { requestId, note } = parsed.data;
+  const { requestId, note, seen } = parsed.data;
   const now = deps.now();
 
   const settings = await deps.settings.load();
@@ -130,10 +137,10 @@ async function gate(deps: PipelineDeps, payload: unknown, caller: Caller | null,
     return stop('EXPIRED', 'This request expired before it was decided. Nothing was changed.', { requestId: request.id, status: 'expired', ledger });
   }
 
-  return { ok: true, request, approver: caller.accountId, note, now };
+  return { ok: true, request, approver: caller.accountId, note, seen, now };
 }
 
-async function approve(deps: PipelineDeps, request: HoldRequest, approver: string, note: string, now: number): Promise<DecideResult> {
+async function approve(deps: PipelineDeps, request: HoldRequest, approver: string, note: string, seen: unknown, now: number): Promise<DecideResult> {
   const result = (ok: boolean, code: DecideCode, reason: string, status: RequestStatus, extra: Partial<DecideResult> = {}): DecideResult => ({
     ok,
     code,
@@ -149,6 +156,17 @@ async function approve(deps: PipelineDeps, request: HoldRequest, approver: strin
   const bound = boundCall(request);
   if (!bound.ok) return result(false, 'PAYLOAD_MISMATCH', `${bound.reason} It will not be executed; reject it.`, 'pending');
   const call = bound.call;
+
+  // Review binding: the approver approves the version of the request they were shown, or
+  // looks again. Checked after the payload, so that altered inputs are still reported as such.
+  if (seen !== reviewHash(request)) {
+    return result(
+      false,
+      'STALE_VIEW',
+      'This request has changed since your page loaded it, so nothing was executed. Look at it again as it is now, then decide.',
+      'pending',
+    );
+  }
 
   // The write runs as the requester, so the requester's permissions are checked again, now.
   const actor: Actor = { kind: 'impersonated', accountId: request.requester };
@@ -268,7 +286,7 @@ export function approveRequest(deps: PipelineDeps, payload: unknown, caller: Cal
   return guarded(async () => {
     const checked = await gate(deps, payload, caller, 'approve');
     if (!checked.ok) return checked.result;
-    return approve(deps, checked.request, checked.approver, checked.note, checked.now);
+    return approve(deps, checked.request, checked.approver, checked.note, checked.seen, checked.now);
   }, payload);
 }
 

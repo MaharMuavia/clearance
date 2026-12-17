@@ -7,6 +7,7 @@ import { runHourly } from '../src/pipeline/expire';
 import { runWriteTool } from '../src/pipeline/run';
 import { getRequestStatus } from '../src/pipeline/status';
 import { adf } from './helpers/fake-jira';
+import { seenNow } from './helpers/review';
 import { T0, world } from './helpers/memory-stores';
 import type { World } from './helpers/memory-stores';
 
@@ -33,7 +34,8 @@ function asAdmin<T>(run: () => Promise<T>): Promise<T> {
   w.jira.sessionIsAdmin = true;
   return run();
 }
-const approve = (id: string, by = BOB, note = 'Checked with the team.') => approveRequest(w.deps, { requestId: id, note }, by);
+/** Approves from a page loaded just now, so it carries the request as it is stored. */
+const approve = (id: string, by = BOB, note = 'Checked with the team.') => approveRequest(w.deps, { requestId: id, note, seen: seenNow(w, id) }, by);
 const reject = (id: string, by = BOB, note = 'Not now.') => rejectRequest(w.deps, { requestId: id, note }, by);
 const events = (event: string) => w.entries.filter((entry) => entry.event === event);
 const issue = () => w.jira.issues.get('PROJ-1');
@@ -264,6 +266,59 @@ describe('target binding', () => {
     if (target === undefined) throw new Error('fixture');
     target.labels = ['unrelated'];
     expect(await asAdmin(() => approve(other))).toMatchObject({ ok: true, code: 'EXECUTED' });
+  });
+});
+
+describe('what the approver saw', () => {
+  const CAROL = { accountId: 'acc-carol' };
+  let id: string;
+  beforeEach(async () => {
+    id = await hold();
+  });
+  const approveAsSeen = (seen: unknown, by = CAROL) => asAdmin(() => approveRequest(w.deps, { requestId: id, note: 'Looks right.', seen }, by));
+
+  it('refuses an approval from a page that shows an older state, after another approver was told it changed', async () => {
+    const carolSaw = seenNow(w, id); // Bob and Carol both open the request
+    const target = issue();
+    if (target === undefined) throw new Error('fixture');
+    target.priority = 'Lowest'; // then someone edits the issue
+    expect(await asAdmin(() => approve(id))).toMatchObject({ code: 'TARGET_CHANGED' }); // Bob is told; the stored state is refreshed
+    const result = await approveAsSeen(carolSaw); // Carol's page was not reloaded
+    expect(result).toMatchObject({ ok: false, code: 'STALE_VIEW', status: 'pending', ledger: [] });
+    expect(issue()?.priority).toBe('Lowest');
+    expect(w.jira.writes()).toEqual([]);
+    expect(events('approval')).toHaveLength(0);
+  });
+
+  it('executes once the approver has loaded the request again', async () => {
+    const carolSaw = seenNow(w, id);
+    const target = issue();
+    if (target === undefined) throw new Error('fixture');
+    target.priority = 'Lowest';
+    await asAdmin(() => approve(id));
+    expect(await approveAsSeen(carolSaw)).toMatchObject({ code: 'STALE_VIEW' });
+    expect(await approveAsSeen(seenNow(w, id))).toMatchObject({ ok: true, code: 'EXECUTED' });
+    expect(issue()?.priority).toBe('High');
+  });
+
+  it('refuses an approval that does not say what was seen, or names something never shown', async () => {
+    expect(await approveAsSeen(undefined)).toMatchObject({ ok: false, code: 'STALE_VIEW', status: 'pending' });
+    expect(await approveAsSeen('0'.repeat(64))).toMatchObject({ ok: false, code: 'STALE_VIEW' });
+    expect(await approveAsSeen('not a hash')).toMatchObject({ ok: false, code: 'STALE_VIEW' });
+    expect(w.jira.writes()).toEqual([]);
+    expect(w.requests.get(id)?.status).toBe('pending');
+  });
+
+  it('still reports altered stored inputs as a payload mismatch, not as an old page', async () => {
+    const stored = w.requests.get(id);
+    if (stored === undefined) throw new Error('fixture');
+    const carolSaw = seenNow(w, id);
+    stored.inputs.value = 'Lowest';
+    expect(await approveAsSeen(carolSaw)).toMatchObject({ ok: false, code: 'PAYLOAD_MISMATCH' });
+  });
+
+  it('does not need it to reject', async () => {
+    expect(await asAdmin(() => rejectRequest(w.deps, { requestId: id, note: 'No.' }, CAROL))).toMatchObject({ ok: true, code: 'REJECTED' });
   });
 });
 

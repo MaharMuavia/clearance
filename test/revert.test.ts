@@ -4,6 +4,7 @@ import { approveRequest } from '../src/pipeline/decide-request';
 import { revertChange } from '../src/pipeline/revert';
 import { runWriteTool } from '../src/pipeline/run';
 import { T0, world } from './helpers/memory-stores';
+import { seenNow } from './helpers/review';
 import type { World } from './helpers/memory-stores';
 
 const ALICE = { accountId: 'acc-alice' };
@@ -152,7 +153,7 @@ describe('what can be reverted', () => {
     w.jira.sessionIsAdmin = false;
     const held = await runWriteTool(w.deps, 'update-field', { issueKey: 'PROJ-1', field: 'summary', value: 'New title' }, ALICE);
     w.jira.sessionIsAdmin = true;
-    const approved = await approveRequest(w.deps, { requestId: held.requestId, note: 'ok' }, BOB);
+    const approved = await approveRequest(w.deps, { requestId: held.requestId, note: 'ok', seen: seenNow(w, held.requestId as string) }, BOB);
     expect(approved.code).toBe('EXECUTED');
     expect(await revert(approved.ledger.at(-1))).toMatchObject({ ok: true, code: 'REVERTED' });
     expect(issue()?.summary).toBe('Fix the login page');
