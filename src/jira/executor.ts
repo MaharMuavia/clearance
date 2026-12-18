@@ -71,8 +71,11 @@ export type ExecuteResult =
   | { ok: true; after: JsonObject; result: JsonObject }
   | { ok: false; status: number | null; error: string; reason: string };
 
-/** How many recent comments are read for the target detectors. */
-export const COMMENT_SCAN_LIMIT = 20;
+/**
+ * How many recent comments are read for the target detectors. 100 is Jira's default page size
+ * for comments, so the read stays one request. Older comments are not scanned.
+ */
+export const COMMENT_SCAN_LIMIT = 100;
 
 type Failed = Extract<JiraResult<unknown>, { ok: false }>;
 

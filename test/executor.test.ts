@@ -52,9 +52,20 @@ describe('prepare: loading the target as the user', () => {
     ]);
   });
 
-  it('reads at most the 20 most recent comments', async () => {
+  it('reads at most the 100 most recent comments', async () => {
     await prepared(comment);
-    expect(jira.calls.find((item) => item.method === 'recentComments')?.args).toEqual(['PROJ-1', 20]);
+    expect(jira.calls.find((item) => item.method === 'recentComments')?.args).toEqual(['PROJ-1', 100]);
+  });
+
+  it('still reads a comment that 20 newer ones have buried, and stops at the 100th', async () => {
+    const issue = jira.issues.get('PROJ-1');
+    for (let i = 1; i <= 101; i += 1) issue?.comments.push({ id: String(i), body: adf(`comment ${String(i)}`), internal: false });
+    const { targetTexts } = await prepared(comment);
+    const sources = targetTexts.map((item) => item.source);
+    expect(sources).toContain('comment 81');
+    expect(sources).toContain('comment 2');
+    expect(sources).not.toContain('comment 1');
+    expect(sources.filter((source) => source.startsWith('comment '))).toHaveLength(100);
   });
 
   it('runs every call as the given actor', async () => {

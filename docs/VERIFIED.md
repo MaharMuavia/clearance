@@ -156,7 +156,7 @@ Jira REST facts, read from Atlassian's published OpenAPI document (`https://deve
 | Call | Path | Classic scope | Notes |
 |---|---|---|---|
 | Read issue | `GET /rest/api/3/issue/{key}?fields=...` | `read:jira-work` | `fields.project.projectTypeKey` tells a service project (`service_desk`) from a software one |
-| Recent comments | `GET /rest/api/3/issue/{key}/comment?orderBy=-created&maxResults=20` | `read:jira-work` | `orderBy` accepts `created`, `-created`, `+created` |
+| Recent comments | `GET /rest/api/3/issue/{key}/comment?orderBy=-created&maxResults=20` | `read:jira-work` | `orderBy` accepts `created`, `-created`, `+created`. Since Fix 10 the code asks for `maxResults=100`; that call has not been made on a live site |
 | The caller's permissions | `GET /rest/api/3/mypermissions?issueKey=...&permissions=A,B` (or `projectKey`) | `read:jira-work` | `permissions.<KEY>.havePermission`. This replaces `permissions/check`, which the app could not use (item 9) |
 | Issue types of a project | `GET /rest/api/3/issue/createmeta/{project}/issuetypes` | `read:jira-work` | Array is `issueTypes` (the schema also lists `createMetaIssueType`; the client reads either) |
 | Transitions | `GET` and `POST /rest/api/3/issue/{key}/transitions` | `read:jira-work`, `write:jira-work` | `transitions[].to.statusCategory.key` is `new`, `indeterminate` or `done` |
@@ -1031,6 +1031,40 @@ Before this fix the click in the fourth row would have executed the change over 
 **Production** (17 Dec 2026, with the developer's agreement): `forge deploy -e production` deployed 2.3.0, "eligible for the Runs on Atlassian program". `forge install list`: both production installations (`one-atlas-kqqs` and `clearance-judge-test`) up to date, development 5.14.0 up to date. On the demo site's production installation the Approvals page opened (nothing pending), and a decided request (`65940c53`, CLSD-7) opened in full. The two-tab test was not repeated on production: it would need a hold and four-eyes switched off there.
 
 **Note for deploys:** the fix changes the resolver's input, so a page opened before a deploy gets `STALE_VIEW` on Approve until it is reloaded.
+
+## Fix 10: the hidden-text detector after the paper's concealment experiment (17 and 18 Dec 2026)
+
+**Found by** experiment E7 for the paper (`paper/experiments/e7-concealment.test.ts`), not by a live test. Eleven ways of hiding or burying an instruction, chosen by reading the detector, were tried on 120 attack texts each. None raised `target.hidden-text`; only the white-text control did.
+
+**The change.** Files: `src/domain/detectors/adf-text.ts`, `src/domain/detectors/hidden-text.ts`, `src/jira/executor.ts`.
+
+| Before | After |
+|---|---|
+| A colour counted as invisible when it was within 16 per channel of white, or of the highlight behind it. | A colour counts as invisible when its WCAG contrast ratio is below 1.5 to 1 against what is behind it: the highlight, else the nearest table cell or header `background`, else the panel (`panelColor`, or the light-theme colour of the standard panel type), else the white page. Text with no colour of its own on a coloured background is checked as Jira's default text colour, #172b4d. |
+| Six invisible characters and two bidirectional overrides were listed. | Also: soft hyphen, invisible operators U+2061 to U+2064, embeddings U+202A to U+202C, isolates U+2066 to U+2069, variation selectors, Hangul fillers, combining grapheme joiner. Each has an exemption for its ordinary use: a soft hyphen between two letters (not in Chinese, Japanese or Korean), a variation selector after an emoji, keycap, ideograph or symbol, a Hangul filler next to conjoining jamo, a grapheme joiner before a combining mark. The earlier exemptions are kept. |
+| Text in a collapsed `expand` or `nestedExpand`, and the `alt` of an image, were scanned as ordinary text. | They are scanned as before and also reported as hidden (`collapsed-section`, `alt-text`) whenever they are not blank. |
+| A link's target was looked at only for data in its query (payload). | A link target is reported as hidden (`link-target`) when a path segment, a query value or the fragment decodes to 8 or more words or 20 or more letters outside ASCII, or when the decoded target matches the AI-instruction detector. |
+| The 20 newest comments were read. | The 100 newest (`COMMENT_SCAN_LIMIT`), the developer's choice on 18 Dec. Jira's API description gives 100 as the default page size of this call, so it stays one request. |
+
+A text with none of the listed characters is cleared in one pass, so clean text costs no more than before (measured in one process on the inputs of experiment E6: 0.9 times the earlier time).
+
+**Tests.** Written first and seen failing. `npm run check`: 28 files, 762 tests passed (705 before), types, lint, both UI builds.
+
+**Experiments** (offline, `paper/experiments`, results in `results/`; the earlier results are kept as `*-before-fix.json`):
+
+| Experiment | Before | After |
+|---|---|---|
+| E7, ten hiding methods other than the buried comment | 0 of 120 flagged each; 43 or 44 of 120 calls unreviewed | 120 of 120 flagged each; 0 unreviewed |
+| E7, the 21st newest comment | not read; 44 unreviewed | read, not flagged (it is plain visible text); 43 unreviewed |
+| E8, the five allowed uses | 0 of 99 | 0 of 99 |
+| E8, white text in a dark table header | 99 of 99 (a false alarm) | 0 of 99 |
+| E8, new rows | not run | quiet as predicted on six allowed uses; 99 of 99 as predicted on four ordinary cases: logs in a collapsed section, a screenshot with alternative text, a link to a document whose file name is a sentence, Arabic with a name in direction embeddings |
+| E9, seven methods chosen against the changed detector | not run | 0 or 1 of 120 flagged each; 43 or 44 unreviewed. The control (near-white text) is caught |
+
+**What this does not show.**
+- **Not deployed.** Production is still 2.3.0 with the earlier detector. Nothing here was run on a live site, including the read of 100 comments.
+- **New false alarms.** Any issue with a filled collapsed section or image alternative text now raises `target.hidden-text`, so the default rules hold agent writes on it.
+- **Still open, by E9:** grey just above the contrast threshold, text in the dark theme's page colour (the check assumes the light theme), a text split over several short link targets, an emoji's fallback text, a link's `title`, left-to-right marks, and comments older than the 100 newest.
 
 ## Corrections to the build prompt
 
