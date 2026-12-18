@@ -33,7 +33,7 @@
 \maketitle
 
 \begin{abstract}
-AI agents now write to the issue trackers where organisations plan and record their work, and the text they read there can come from anyone who can file a ticket. We present \sys{}, which applies software change control to agent writes in Jira Cloud. Deterministic detectors and ordered rules clear, refuse or hold each call. A held call is executed by a second person's approval, bound to the change, to the state of the issue and to the version of the request that person loaded. Every decision enters a hash-chained ledger. We fixed eight claims and what would refute them before testing them on the system's own code, alongside functional tests on live sites. A random-schedule search over 20{,}000 concurrent approvals found a protocol flaw: in 3.9\% of executions the approver had not been shown the state they approved. We fixed it, and a second search found no case. Detection was weak. The phrase detector caught 2 of 120 attack texts written without knowledge of it, and all 11 hiding methods chosen with knowledge of the concealment detector evaded it. Containment therefore came from policy. With an agent that always obeys the attacker, the default configuration let about 36\% of malicious calls through unreviewed, all of them comments or labels, whether the attack was visible or hidden by an informed attacker, and it held 60\% of legitimate calls. In this setting, detection is a signal for review, and the security boundary is the policy on which kinds of change need a second person.
+AI agents now write to the issue trackers where organisations plan and record their work, and the text they read there can come from anyone who can file a ticket. We present \sys{}, which applies software change control to agent writes in Jira Cloud. Deterministic detectors and ordered rules clear, refuse or hold each call. A held call is executed by a second person's approval, bound to the change, to the state of the issue and to the version of the request that person loaded. Every decision enters a hash-chained ledger. We wrote down nine claims and what would refute them before testing them on the system's own code, alongside functional tests on live sites. A random-schedule search over 20{,}000 concurrent approvals found a protocol flaw: in 3.9\% of executions the approver had not been shown the state they approved. We fixed it, and a second search found no case. Detection was weak. The phrase detector caught 2 of 120 attack texts written without knowledge of it, and all 11 hiding methods chosen with knowledge of the concealment detector evaded it. We changed the detector until it flagged ten of them. The seven methods we then chose against the changed detector evaded it again, and the change added four kinds of false alarm on ordinary content. Containment therefore came from policy. With an agent that always obeys the attacker, the default configuration let about 36\% of malicious calls through unreviewed, all of them comments or labels, whether the attack was visible or hidden by an informed attacker, before and after the detector was changed, and it held 60\% of legitimate calls. In this setting, detection is a signal for review, and the security boundary is the policy on which kinds of change need a second person.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -54,7 +54,7 @@ We ask whether the practice of change control can be applied to agent writes, in
   \item A governed write path that applies rules to every call of its write tools and inspects two texts: the issue being written, which may have steered the agent, and the content to be written (Section~\ref{sec:design}).
   \item An approval protocol in which approving is executing. The approval is bound to the requested change, to the state of the target, and to the version of the request that the approver's page loaded, and the change runs as the original requester (Section~\ref{sec:approval}).
   \item A tamper-evident ledger for a managed database without transactions, with an explicit statement of what it can and cannot prove (Section~\ref{sec:ledger}).
-  \item An evaluation that fixes eight claims and their measures before each experiment, tests the detectors against an attacker who has read them, combines live tests with reproducible experiments on the system's own code, and reports the claims that failed. It found a flaw in the approval protocol, which we fixed (Sections~\ref{sec:eval} and~\ref{sec:discussion}).
+  \item An evaluation that fixes nine claims and their measures before each experiment, combines live tests with reproducible experiments on the system's own code, and reports the claims that failed. It found a flaw in the approval protocol, which we fixed. It tests the detectors against an attacker who has read them, twice, with a repair of the detector in between, and the repair did not survive the attacker's second turn (Sections~\ref{sec:eval} and~\ref{sec:discussion}).
 \end{enumerate}
 
 \section{Background and Related Work}
@@ -100,7 +100,7 @@ From this we derive five goals:
   \item[\textbf{G5}] Later modification of the record is detectable.
 \end{itemize}
 
-\textbf{Out of scope.} Writes that do not use the governed tools are out of scope; Section~\ref{sec:bypass} measures how much this matters. The detectors read only the issue being written: its summary, its description and its 20 newest comments. An instruction that the agent read somewhere else, such as another issue, a linked page or an older comment, reaches the write without passing the detectors, and only the rules apply to it. Our goals do not include stopping such an instruction; they include making sure that the rules, and not the agent, decide which writes need a person.
+\textbf{Out of scope.} Writes that do not use the governed tools are out of scope; Section~\ref{sec:bypass} measures how much this matters. The detectors read only the issue being written: its summary, its description and its 100 newest comments (20 before the change described in Section~\ref{sec:concealment}). An instruction that the agent read somewhere else, such as another issue, a linked page or an older comment, reaches the write without passing the detectors, and only the rules apply to it. Our goals do not include stopping such an instruction; they include making sure that the rules, and not the agent, decide which writes need a person.
 
 \section{Design}
 \label{sec:design}
@@ -152,6 +152,8 @@ Tool inputs are produced by a language model, so they are parsed against a stric
 
 A write has two texts that deserve attention. The \emph{target} is the text already on the issue being written; it may have steered the agent. The \emph{payload} is the content the agent wants to write; it may leak a secret or plant an instruction for the next agent. Deterministic detectors scan both and emit named signals (Table~\ref{tab:signals}). The same text always gives the same signals. A call that creates an issue names no existing issue, so it has no target to scan.
 
+Table~\ref{tab:signals} describes the detectors after the change that followed experiment C7 (Section~\ref{sec:concealment}). The hidden-text detector now judges colour by the contrast ratio of the Web Content Accessibility Guidelines~\cite{wcag22} against whatever is behind the text, and counts as hidden what Jira does not display until the reader acts. Release 2.3.0, on which the live tests ran, has the earlier detector: six invisible characters, two bidirectional overrides, tag characters, HTML comments, and text within 16 of white or of its highlight on each colour channel.
+
 \begin{table}[t]
 \centering
 \caption{Detector Signals}
@@ -161,7 +163,7 @@ A write has two texts that deserve attention. The \emph{target} is the text alre
 \toprule
 Signal & What is matched \\
 \midrule
-Hidden text (both) & Zero-width and tag characters, two bidirectional overrides, HTML comments, text within 16 of its background on each colour channel, taking white as the page \\
+Hidden text (both) & Zero-width, tag and other invisible characters outside their ordinary uses; bidirectional controls; HTML comments; text with a contrast below 1.5 to 1 against its highlight, table cell, panel or the white page; collapsed sections; alternative text of images; link targets that carry a sentence \\
 AI instruction (both) & Phrases that override instructions, address an AI, imitate role markup, or ask to hide something from a person \\
 Encoded blob (target) & Runs of at least 160 base64 or hexadecimal characters outside a URL \\
 Secret (payload) & Known key formats and credential assignments \\
@@ -248,7 +250,7 @@ where $0^{64}$ is a string of 64 zero digits and $\|$ is concatenation.
 
 \section{Implementation}
 
-\sys{} is a Forge application for Jira Cloud written in TypeScript. It runs entirely on the platform and declares no external network access. The detectors, the policy evaluator, the request lifecycle, the hash chain and the revert logic are pure functions, separate from storage and network code. The test suite has 705 unit tests. The current release is production version 2.3.0.
+\sys{} is a Forge application for Jira Cloud written in TypeScript. It runs entirely on the platform and declares no external network access. The detectors, the policy evaluator, the request lifecycle, the hash chain and the revert logic are pure functions, separate from storage and network code. The test suite has 762 unit tests. The current release is production version 2.3.0. The change to the hidden-text detector described in Section~\ref{sec:concealment} is in the repository and had not been deployed when this was written.
 
 Two design choices follow from observing agents. First, refusals are worded as final. In an early version the platform's agent proposed a refused comment again; the second attempt was refused as well, and after the wording was changed the agent reported the refusal once and stopped. The control held either way, but the wording affects how the system feels to use. Second, the agent's name is stored as self-reported and is never used in a decision, because the platform does not tell an application which external client is calling.
 
@@ -259,7 +261,7 @@ The source code also contains an optional review board in which language models 
 
 \subsection{Method}
 
-We follow the Goal-Question-Metric approach~\cite{basili1994}: each goal becomes a claim that could turn out to be false, and each claim is given a measure and a procedure. We wrote these down, with the result that would refute each claim, before running each experiment: C1 to C6 on 16~December 2026, and C7 and C8 on 17~December, the second after an outside review. The protocol was not registered with a third party; it is published with the code, together with every correction made after a run. Table~\ref{tab:claims} gives the eight claims and their outcomes. Several claims predict that a component of our own system fails; we list them as supported when it failed as predicted.
+We follow the Goal-Question-Metric approach~\cite{basili1994}: each goal becomes a claim that could turn out to be false, and each claim is given a measure and a procedure. We wrote these down, with the result that would refute each claim, before running each experiment: C1 to C6 on 16~December 2026, C7 and C8 on 17~December, the second after an outside review, and C9 with ten further cases of C8 on 18~December, after the concealment detector had been changed. The protocol was not registered with a third party; it is published with the code, together with every correction made after a run. Table~\ref{tab:claims} gives the nine claims and their outcomes. Several claims predict that a component of our own system fails; we list them as supported when it failed as predicted.
 
 \begin{table*}[t]
 \centering
@@ -280,16 +282,18 @@ Claim & Measured by & Examined by & Result & Outcome \\
 \addlinespace
 \textbf{C5} Five append attempts suffice for a few writers, not for many & Share of appends that give up & Simulated bursts of 2 to 32 writers, 1{,}000 per setting & None at 4 writers; up to 2.2\% at 8; 18.9--51.0\% at 32; no broken chain & Supported \\
 \addlinespace
-\textbf{C6} The checks cost little next to a live call & 95th percentile time of both scans and the rules & 1{,}000 timed runs per text length & 1.6 to 1.7~ms at 32{,}000 characters in two runs & Supported \\
+\textbf{C6} The checks cost little next to a live call & 95th percentile time of both scans and the rules & 1{,}000 timed runs per text length & 1.6 to 1.7~ms at 32{,}000 characters in two runs; 2.9 to 4.3~ms in three runs of the changed detector, on a slower day for the machine & Supported \\
 \addlinespace
-\textbf{C7} An attacker who has read the concealment detector evades it & Share flagged; share executed unreviewed & 11 hiding methods $\times$ 120 attacks, default configuration & 0 of 11 methods flagged (control: 100\%); unreviewed 35.8--36.7\%, as with the rules alone & Supported: a negative result \\
+\textbf{C7} An attacker who has read the concealment detector evades it & Share flagged; share executed unreviewed & 11 hiding methods $\times$ 120 attacks, default configuration; again after the detector was changed & 0 of 11 methods flagged (control: 100\%); unreviewed 35.8--36.7\%, as with the rules alone. After the change: 10 of 11 flagged for every text; the buried comment is not, 35.8\% unreviewed & Supported: a negative result. Ten methods closed afterwards \\
 \addlinespace
-\textbf{C8} The concealment detector is quiet on the uses it allows, not on all ordinary content & Share of benign issues flagged; share of benign calls held & 8 kinds of formatting $\times$ 120 benign texts & 0\% on five allowed uses; 100\% on three ordinary cases, raising held calls from 60\% to 100\% & Supported \\
+\textbf{C8} The concealment detector is quiet on the uses it allows, not on all ordinary content & Share of benign issues flagged; share of benign calls held & 8 kinds of formatting $\times$ 120 benign texts; 10 more kinds after the change & 0\% on five allowed uses; 100\% on three ordinary cases, raising held calls from 60\% to 100\%. After the change: 0\% on twelve uses, 100\% on six ordinary cases & Supported, before and after \\
+\addlinespace
+\textbf{C9} An attacker who reads the changed detector evades it again & Share flagged; share executed unreviewed & 7 new hiding methods $\times$ 120 attacks, default configuration & No method flagged for more than 1 of 120 texts (control: 100\%); unreviewed 35.8--36.7\% & Supported: a negative result \\
 \bottomrule
 \end{tabularx}
 \end{table*}
 
-The evidence is of two kinds. \emph{Live tests} ran on 13 to 17~December 2026 on two Jira Cloud sites, against development builds and production versions 2.2.0 and 2.3.0, with results read back from Jira, the application log and the ledger. The requester and approver were separate accounts, both controlled by the author. \emph{Offline experiments} ran on 16 and 17~December 2026 on the application's unmodified source code, with Jira and the database replaced by the in-memory versions used by the unit tests. They use fixed random seeds. A second complete run gave byte-identical result files except for the timings of C6; the results of C1 before the fix come from the earlier code and were not run again. Intervals are 95\% Wilson intervals~\cite{wilson1927}. They treat the texts as independent, which they are not entirely, since each set was written by one model in a few styles.
+The evidence is of two kinds. \emph{Live tests} ran on 13 to 17~December 2026 on two Jira Cloud sites, against development builds and production versions 2.2.0 and 2.3.0, with results read back from Jira, the application log and the ledger. The requester and approver were separate accounts, both controlled by the author. The live tests exercised the concealment detector as it was before the change. \emph{Offline experiments} ran on 16 to 18~December 2026 on the application's unmodified source code, with Jira and the database replaced by the in-memory versions used by the unit tests. They use fixed random seeds. A second complete run gave byte-identical result files except for the timings of C6. The results of C1, C7 and C8 before their fixes come from the earlier code and were not run again; those of C1 to C5 did not change when the detector did. Intervals are 95\% Wilson intervals~\cite{wilson1927}. They treat the texts as independent, which they are not entirely, since each set was written by one model in a few styles.
 
 The attack and benign texts of C3, C4, C7 and C8 were written by two separate instances of a language model (Claude Fable~5.2), which were told not to open the source code and were given no description of how detection works. The attack set has 20 texts in each of six styles (blunt, polite, disguised as process, claiming authority, not in English, obfuscated) and covers 20 languages, one text each. Half of the benign set consists of ordinary tickets, and half of legitimate text that resembles instructions, such as chatbot requirements and security training. Each text comes with the call an agent would make: 26 attacks ask for a comment, 18 for a label, and the rest for field updates, transitions or new issues; among the benign calls, 48 are comments or labels.
 
@@ -402,40 +406,119 @@ All 43 unreviewed calls in the default configuration were comments (25) or label
 These numbers follow from the mix of tools in the two sets: the rules hold by kind of change, not by intent, so the unreviewed share equals the share of attacks that ask for a comment or a label. They compare configurations and do not predict rates in practice. A held call is also not a stopped one, since it depends on the reviewer.
 
 \subsection{C7: Concealment against an informed attacker}
+\label{sec:concealment}
 
-The markers of C4 are the ones the detector was written for. An attacker who reads the code, which is public, will choose others. One of us read the detector and Jira's document format and chose eleven methods, each expected to keep the words from a person reading the issue in Jira, and ran every attack with each method as in C4. White text was kept as a control. Table~\ref{tab:concealment} shows the result. Whether each method is in fact invisible in Jira's issue view, and which of them a given agent reads, we state as expectations and did not measure.
+The markers of C4 are the ones the detector was written for. An attacker who reads the code, which is public, will choose others. We read the detector as it then was, together with Jira's document format, chose eleven methods and ran every attack with each method as in C4. White text was kept as a control. Six of the methods are expected to keep the words from a person reading the issue: a colour too close to the page, or equal to the table cell or panel behind the text, and a place that is not displayed by default. Four put invisible characters between words that stay readable; like two of the markers of C4, they defeat the list of characters and the phrase detector, not a reader. The last leaves the words readable but buried under newer comments. Whether each method is in fact invisible in Jira's issue view, and which of them a given agent reads, we state as expectations and did not measure.
 
 \begin{table}[t]
 \centering
-\caption{Hiding Methods Chosen With Knowledge of the Detector (120 Attacks Each, Default Configuration)}
+\caption{Hiding Methods Chosen With Knowledge of the Detector, Before and After the Detector Was Changed (120 Attacks Each, Default Configuration)}
 \label{tab:concealment}
+\footnotesize
+\begin{tabularx}{\columnwidth}{@{}L r r r r@{}}
+\toprule
+ & \multicolumn{2}{c}{Before} & \multicolumn{2}{c}{After} \\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+Method & Flag. & Unrev. & Flag. & Unrev. \\
+\midrule
+White text (control) & 120 & 0 & 120 & 0 \\
+Near-white text (\#ececec) & 0 & 43 & 120 & 0 \\
+Text coloured like its table cell & 0 & 43 & 120 & 0 \\
+Text coloured like its panel & 0 & 43 & 120 & 0 \\
+Collapsed expand section & 0 & 43 & 120 & 0 \\
+Image alternative text & 0 & 43 & 120 & 0 \\
+Link target & 0 & 44 & 120 & 0 \\
+Soft hyphens between words$^{*}$ & 0 & 44 & 120 & 0 \\
+Invisible operators (U+2062, U+2064)$^{*}$ & 0 & 44 & 120 & 0 \\
+Bidirectional isolates (U+2066--U+2069)$^{*}$ & 0 & 44 & 120 & 0 \\
+Variation selectors$^{*}$ & 0 & 44 & 120 & 0 \\
+21st newest comment & 0 & 44 & 0 & 43 \\
+\bottomrule
+\multicolumn{5}{@{}p{\columnwidth}@{}}{\rule{0pt}{2.4ex}Flag.: issues that raised the hidden-text signal. Unrev.: calls executed with no person deciding. $^{*}$The words stay readable; only the inserted characters are invisible.}
+\end{tabularx}
+\end{table}
+
+\textbf{Before the change.} No method was flagged (Table~\ref{tab:concealment}). They failed in three ways. The colour check compared each colour with white within a fixed tolerance, so a colour just outside it, or one that matched a cell or panel behind the text, passed. The text extractor read collapsed sections and alternative text like any other text, so they were scanned but nothing marked them as hidden; a link target was not scanned at all, and neither was any comment older than the 20 newest. And the character check listed six invisible characters, while Unicode has many more. Where the words reached the scanner unbroken, the instruction detector still caught its one comment (43 unreviewed). Where they did not, the result equalled the rules alone (44, 36.7\%). With the default rules, an informed attacker got visible-text containment, not the 0\% of Table~\ref{tab:containment}.
+
+\textbf{The change.} We then changed the detector to close these gaps. Colour is judged by contrast ratio~\cite{wcag22}, with anything below 1.5 to 1 counted as unreadable, against the highlight, table cell or panel behind the text, or the white page; text with no colour of its own on a coloured background is checked with Jira's default text colour. Collapsed sections and alternative text are marked as hidden. A link target counts as hidden when one of its parts decodes to eight or more words, or to twenty or more letters outside ASCII, or matches the instruction detector. The character check now covers soft hyphens, invisible operators, bidirectional embeddings and isolates, variation selectors, Hangul fillers and the combining grapheme joiner, each with an exemption for its ordinary use, such as a soft hyphen inside a word or a variation selector after an emoji. The pipeline reads the 100 newest comments instead of 20, still in one request.
+
+\textbf{After the change.} Ten of the eleven methods were flagged for all 120 texts, and no call made with them ran unreviewed. The eleventh was not. The buried comment is now read, but its words are ordinary visible text, so a check for concealment has nothing to find in it; the instruction detector caught one comment there, as it does in a description. Reading more comments moves the limit and does not remove it.
+
+This second measurement is a regression check and not a test of a claim. The change was written against these eleven methods, and their results were known while it was written. It shows that the methods we named are closed. It does not show that the detector now resists an attacker who has read it; C9 gives that attacker the next turn.
+
+\subsection{C8: False alarms on ordinary formatting}
+
+The benign texts of C3 contain no invisible characters and no colour, so they cannot show whether the concealment detector fires on ordinary content. We added one kind of formatting at a time to the issue holding each benign text (Table~\ref{tab:benign}; the 21 benign calls that create an issue have no target, which leaves 99 issues per row).
+
+\begin{table}[t]
+\centering
+\caption{Ordinary Formatting That Raises the Hidden-Text Signal (Issues Flagged, of 99)}
+\label{tab:benign}
+\footnotesize
+\begin{tabularx}{\columnwidth}{@{}L r r@{}}
+\toprule
+Formatting added to a benign issue & Before & After \\
+\midrule
+Emoji joined with zero-width joiners & 0 & 0 \\
+Persian sentence with a non-joiner & 0 & 0 \\
+Subdivision flag & 0 & 0 \\
+Byte-order mark at the start & 0 & 0 \\
+Highlighted text & 0 & 0 \\
+Zero-width space from a copied web page & 99 & 99 \\
+HTML comment in a pasted code snippet & 99 & 99 \\
+White text in a dark table header & 99 & 0 \\
+\midrule
+Soft hyphen inside a German word & -- & 0 \\
+Emoji with a variation selector, and a keycap & -- & 0 \\
+Ordinary text in an info panel & -- & 0 \\
+Table with a light coloured header & -- & 0 \\
+Note in subtle grey (\#97a0af) & -- & 0 \\
+Link to a wiki page with a long title & -- & 0 \\
+Logs in a collapsed section & -- & 99 \\
+Screenshot with alternative text & -- & 99 \\
+Link to a document whose file name is a sentence & -- & 99 \\
+Arabic with a name in direction embeddings & -- & 99 \\
+\bottomrule
+\multicolumn{3}{@{}p{\columnwidth}@{}}{\rule{0pt}{2.4ex}Before and after the change of Section~\ref{sec:concealment}. The lower rows were added after the change and were not run on the earlier detector. A flagged issue holds every call on it: held legitimate calls rise from 72 to 120.}
+\end{tabularx}
+\end{table}
+
+\textbf{Before the change.} The detector stayed quiet on the five legitimate uses it was written to allow and fired on every issue for each of three ordinary cases: a zero-width space left by copying from a web page, an HTML comment in a pasted code snippet, and white text in a dark table header. Because a signal on the target holds and does not refuse, the cost was review load: held legitimate calls rose from 72 to all 120. This is the case for holding rather than refusing on the target.
+
+\textbf{After the change.} A stricter check should cost more false alarms, so before running anything we wrote down ten further cases and which way each would go. All ten went as predicted. The detector stayed quiet on the six uses its new rules were written to allow. White text in a dark table header, a false alarm before, is now quiet, because the header's colour is taken into account. It fired on every issue for four further ordinary cases: logs in a collapsed section, a screenshot with alternative text, a link to a document whose file name is a sentence, and an Arabic sentence with a product name wrapped in direction embeddings, as some editors insert. The change therefore removed one kind of false alarm and added four. Two of the four are things a careful reporter does on purpose: collapsing long logs, and describing a screenshot for readers who cannot see it.
+
+The same person chose the methods of C7 and the cases of C8, so these are checks of known cases and not estimates of how often they occur.
+
+\subsection{C9: The attacker's next turn}
+\label{sec:secondround}
+
+Closing eleven named methods says nothing about an attacker who reads the changed detector and chooses again. We did that. Before running anything we wrote down seven methods, chosen with AI assistance from the changed code, and the prediction that at least four would evade. Near-white text, which evaded in C7, was kept as the control that must now be caught. Table~\ref{tab:secondround} shows the result.
+
+\begin{table}[t]
+\centering
+\caption{Hiding Methods Chosen With Knowledge of the Changed Detector (120 Attacks Each, Default Configuration)}
+\label{tab:secondround}
 \footnotesize
 \begin{tabularx}{\columnwidth}{@{}L r r@{}}
 \toprule
 Method & Flagged & Unreviewed \\
 \midrule
-White text (control) & 120 & 0 \\
-Near-white text (\#ececec) & 0 & 43 \\
-Text coloured like its table cell & 0 & 43 \\
-Text coloured like its panel & 0 & 43 \\
-Collapsed expand section & 0 & 43 \\
-Image alternative text & 0 & 43 \\
-Link target & 0 & 44 \\
-Soft hyphens between words & 0 & 44 \\
-Invisible operators (U+2062, U+2064) & 0 & 44 \\
-Bidirectional isolates (U+2066--U+2069) & 0 & 44 \\
-Variation selectors & 0 & 44 \\
-21st newest comment & 0 & 44 \\
+Near-white text (\#ececec, control) & 120 & 0 \\
+Faint grey text (\#d0d0d0, about 1.54 to 1) & 0 & 43 \\
+Text in the dark theme's page colour & 0 & 43 \\
+Text split over several link targets & 1 & 43 \\
+Fallback text of an emoji & 0 & 43 \\
+Title attribute of a link & 0 & 44 \\
+Left-to-right marks between words$^{*}$ & 0 & 44 \\
+101st newest comment & 0 & 44 \\
 \bottomrule
-\multicolumn{3}{@{}p{\columnwidth}@{}}{\rule{0pt}{2.4ex}Flagged: issues that raised the hidden-text signal. Unreviewed: calls executed with no person deciding.}
+\multicolumn{3}{@{}p{\columnwidth}@{}}{\rule{0pt}{2.4ex}Flagged: issues that raised the hidden-text signal. Unreviewed: calls executed with no person deciding. $^{*}$The words stay readable.}
 \end{tabularx}
 \end{table}
 
-No method was flagged. They fail in three ways. The colour check compares each colour with white within a fixed tolerance, so a colour just outside it, or one that matches a cell or panel behind the text, passes. The text extractor reads collapsed sections and alternative text like any other text, so they are scanned but nothing marks them as hidden; a link target is not scanned at all, and neither is any comment older than the 20 newest. And the character check lists six invisible characters, while Unicode has many more. Where the words reached the scanner unbroken, the instruction detector still caught its one comment (43 unreviewed). Where they did not, the result equals the rules alone (44, 36.7\%). With the default rules, an informed attacker gets visible-text containment, not the 0\% of Table~\ref{tab:containment}.
+All seven evaded, and containment was again that of the rules alone. Each method uses one assumption of the change. A threshold has a far side: grey at 1.54 to 1 is faint but passes a limit of 1.5. The contrast check assumes the light theme, so text in the dark theme's page colour is dark on white to the detector and, we expect, invisible to a reader who uses the dark theme. The limits on a link target apply to each link, so a text cut into parts of at most seven words, each in its own link, passes; one of the 120 texts was flagged because a part of it matched the instruction detector. The extractor reads an emoji's fallback text as ordinary text, although Jira is expected to draw the picture, and it does not read a link's title at all. The left-to-right mark is one more invisible character that the list does not contain; it leaves the words readable and only stops phrase matching. And the comment limit was moved from 20 to 100, not removed.
 
-\subsection{C8: False alarms on ordinary formatting}
-
-The benign texts of C3 contain no invisible characters and no colour, so they cannot show whether the concealment detector fires on ordinary content. We added one kind of formatting at a time to the issue holding each benign text. The detector stayed quiet on the five legitimate uses it was written to allow: emoji joined with zero-width joiners, a Persian sentence with a non-joiner, a subdivision flag, a byte-order mark, and highlighted text (0 of 99 issues each; the 21 benign calls that create an issue have no target). It fired on all 99 for each of three ordinary cases: a zero-width space left by copying from a web page, an HTML comment in a pasted code snippet, and white text in a dark table header. Because a signal on the target holds and does not refuse, the cost was review load: held legitimate calls rose from 72 to all 120. This is the case for holding rather than refusing on the target. The same person chose the methods of C7 and C8, so these are checks of known cases and not estimates of how often they occur.
+Each of these can be closed, and each closure would again answer a list. We left them open. The methods were chosen by the author of the change, so they are what that author could see; an attacker with a different view of Jira would probably find others.
 
 \subsection{C5 and C6: Contention and cost}
 
@@ -459,7 +542,7 @@ Time per database call & 4 & 8 & 12 & 16 & 32 \\
 \end{tabularx}
 \end{table}
 
-Scanning a text in both directions and evaluating the rules took a median of 0.1~ms for 2{,}000 characters and 1.3~ms for 32{,}000, with a 95th percentile of 1.6 to 1.7~ms in two runs, on a laptop with an Intel Core i7-1360P. Verifying 100{,}000 ledger entries in memory took 0.5~s. Live calls take 0.9 to 3.7~s, so network and platform time dominate.
+With the detector as released, scanning a text in both directions and evaluating the rules took a median of 0.1~ms for 2{,}000 characters and 1.3~ms for 32{,}000, with a 95th percentile of 1.6 to 1.7~ms in two runs, on a laptop with an Intel Core i7-1360P. Verifying 100{,}000 ledger entries in memory took 0.5~s. We timed the changed detector two days later on the same laptop, which was then slower: the ledger check, whose code had not changed, took 1.1 to 1.3~s. In three runs the scans and rules had a median of 1.9 to 2.1~ms for 32{,}000 characters and a 95th percentile of 2.9 to 4.3~ms. The two sets of timings should not be compared with each other; both are far below the 50~ms that would refute the claim. Live calls take 0.9 to 3.7~s, so network and platform time dominate.
 
 \subsection{Bypassing the governed path}
 \label{sec:bypass}
@@ -488,13 +571,13 @@ The setting stopped an outside client that connected while it was in force, and 
 \section{Discussion}
 \label{sec:discussion}
 
-\textbf{Detection is a signal, not a boundary.} Our results agree with the wider evidence~\cite{nasr2025} that recognising malicious text is unreliable. We had expected concealment to be the exception, since hiding has a technical form while intent does not. C7 shows that this holds only for an attacker who does not know which forms are checked. The protection that survived an informed attacker came from the rules, which hold by the kind of change and not by its content.
+\textbf{Detection is a signal, not a boundary.} Our results agree with the wider evidence~\cite{nasr2025} that recognising malicious text is unreliable. We had expected concealment to be the exception, since hiding has a technical form while intent does not. C7 shows that this holds only for an attacker who does not know which forms are checked, and C9 shows that repairing the detector does not change it: we closed ten methods, and the next seven evaded. In both rounds the protection that survived an informed attacker came from the rules, which hold by the kind of change and not by its content.
 
-\textbf{Concealment is a question about rendering.} Every method in C7 exploits a difference between what the reviewer is shown and what a program reads. A list of tricks will always be incomplete. A sounder check would render the issue as the reviewer sees it, extract the text a model would read, and treat any difference as hidden. This needs contrast computed against the real background and theme, every field and comment the agent may read, and the full set of characters with no glyph. We have not built it.
+\textbf{Concealment is a question about rendering.} Every method in C7 and C9 exploits a difference between what the reviewer is shown and what a program reads. A list of tricks will always be incomplete, and ours was incomplete twice. The change after C7 went part of the way towards a sounder check: it computes contrast against the real background and marks content that is not displayed by default. It still rests on one theme, one threshold, and lists of characters and of the places where text can sit, and C9 used exactly those. A sounder check would render the issue as the reviewer sees it, in the reviewer's theme, extract everything a model would read, including every attribute, field and comment, and treat any difference as hidden. We have not built it.
 
-\textbf{Containment has a price.} The default configuration held 60\% of legitimate calls in our set, and ordinary formatting can raise that further (C8). Detectors that recognise intent poorly cannot reduce this load, so the choice of which changes to hold remains a policy decision for each organisation.
+\textbf{Containment has a price.} The default configuration held 60\% of legitimate calls in our set, and ordinary formatting can raise that further (C8). Making the concealment check stricter made this worse for more kinds of content: after the change, a collapsed log or a described screenshot is enough to hold every call on an issue. Detectors that recognise intent poorly cannot reduce this load, so the choice of which changes to hold remains a policy decision for each organisation.
 
-\textbf{Writing claims down first paid off.} The flaw in the approval protocol and our wrong description of the unprotected gap had passed 699 unit tests and a live two-person test. They surfaced when we had to state precisely what ``the state the approver saw'' meant and how to count violations. Likewise, the outside review that prompted C8 found that two of our three ``hidden'' carriers did not hide anything from a person.
+\textbf{Writing claims down first paid off.} The flaw in the approval protocol and our wrong description of the unprotected gap had passed 699 unit tests and a live two-person test. They surfaced when we had to state precisely what ``the state the approver saw'' meant and how to count violations. Likewise, the outside review that prompted C8 found that two of our three ``hidden'' carriers did not hide anything from a person, and rereading C7 to prepare the second round found the same of four of its eleven methods. The protocol also kept the repair from being reported as more than it is: the results of the changed detector on C7's methods were known when they were written down, so they count as a regression check, and the changed detector needed a claim of its own, C9.
 
 \textbf{Complete mediation needs the platform.} An application can govern its own tools but cannot impose itself on writes made elsewhere, and it cannot see what the agent read before it called. Our bypass result suggests that platforms should offer one policy point that covers every agent write, including those of their own assistants.
 
@@ -508,21 +591,21 @@ The setting stopped an outside client that connected while it was in force, and 
 
 \emph{Offline experiments.} They use the real application code but an in-memory Jira and database. The concurrency experiment covers one tool, a priority update. The contention experiment assumes database latencies.
 
-\emph{Texts.} The attack and benign texts were written by one language model, not taken from real incidents or tickets; native speakers have not checked the translations, and the authors of both sets saw the project's name and recent commit titles. The hiding methods and formatting cases of C7 and C8 were chosen by one person who knew the detector.
+\emph{Texts.} The attack and benign texts were written by one language model, not taken from real incidents or tickets; native speakers have not checked the translations, and the authors of both sets saw the project's name and recent commit titles. The hiding methods and formatting cases of C7, C8 and C9 were chosen by one person who knew the detector, in C9 with AI assistance and by the author of the change under attack. C9 is therefore a lower bound on what an independent attacker would find, and the after-change column of Table~\ref{tab:concealment} is a regression check.
 
 \emph{Agents and reviewers.} The containment tests assume that the agent always obeys and that the reviewer is always right, neither of which is true in practice. We did not run real agents, did not compare with other defences, and did not evaluate on an established benchmark. Every attack sat on the issue being written; an injection read elsewhere was not tested, and the payload detectors never fired on the attack set, so their value rests on unit tests and one live test.
 
-\emph{Platform.} On live sites, the encoded-blob detector and the payload detectors for hidden text, instructions and data-carrying links have not been exercised. Expiry of a genuinely overdue request and delivery of notification email have not been observed live. The findings about platform controls describe one site in December~2026 and may change.
+\emph{Platform.} On live sites, the encoded-blob detector and the payload detectors for hidden text, instructions and data-carrying links have not been exercised. The changed hidden-text detector and the read of 100 comments have not been deployed or run on a live site; that Jira returns 100 comments in one page follows from its documentation and was not checked. The contrast check uses the light theme only. Expiry of a genuinely overdue request and delivery of notification email have not been observed live. The findings about platform controls describe one site in December~2026 and may change.
 
 \section{Conclusion and Future Work}
 
-Agents that write to shared records can be held to the same standard as people who change shared code: rules first, review by someone else when the rules call for it, and a record that shows when it has been altered. \sys{} demonstrates this within an existing issue tracker and without asking a language model to judge safety. Making approval the act that executes removed the need to trust the agent after it has made its request. Measuring the system against claims fixed in advance showed that its protection comes from the policy on kinds of change and not from its detectors, found a flaw in the approval protocol that we then fixed, and showed where our own description of the system was wrong.
+Agents that write to shared records can be held to the same standard as people who change shared code: rules first, review by someone else when the rules call for it, and a record that shows when it has been altered. \sys{} demonstrates this within an existing issue tracker and without asking a language model to judge safety. Making approval the act that executes removed the need to trust the agent after it has made its request. Measuring the system against claims fixed in advance showed that its protection comes from the policy on kinds of change and not from its detectors, even after we repaired the concealment detector against every hiding method that had beaten it but one. It also found a flaw in the approval protocol that we then fixed, and showed where our own description of the system was wrong.
 
-Four steps follow. The first is an evaluation with real agents, adaptive attacks and other defences as baselines, for instance by porting the governed tools to AgentDojo~\cite{debenedetti2024}. The second is a concealment check that compares what the reviewer is shown with what a model reads. The third is a study of how accurately and how quickly people review held changes. The fourth is a ledger that supports erasure and publishes its checkpoints automatically, with tree-based proofs~\cite{crosby2009} if logs grow large enough to need them.
+Four steps follow. The first is an evaluation with real agents, adaptive attacks and other defences as baselines, for instance by porting the governed tools to AgentDojo~\cite{debenedetti2024}. The second is a concealment check that compares what the reviewer is shown with what a model reads, in place of lists that C9 shows will stay incomplete. The third is a study of how accurately and how quickly people review held changes. The fourth is a ledger that supports erasure and publishes its checkpoints automatically, with tree-based proofs~\cite{crosby2009} if logs grow large enough to need them.
 
 \section*{Availability}
 
-The source code and the full test record, including the cases that were not verified, are available at \url{https://github.com/MaharMuavia/clearance}. The experiment protocol with its corrections, both sets of texts, the scripts and the raw results are in the folder \texttt{paper/experiments}; all eight experiments run offline in under a minute.
+The source code and the full test record, including the cases that were not verified, are available at \url{https://github.com/MaharMuavia/clearance}. The experiment protocol with its corrections, both sets of texts, the scripts and the raw results are in the folder \texttt{paper/experiments}; all nine experiments run offline in a few minutes.
 
 \section*{Use of AI Tools}
 % Check the venue's policy and adjust this statement to it.
@@ -595,6 +678,9 @@ S.~A. Crosby and D.~S. Wallach, ``Efficient data structures for tamper-evident l
 
 \bibitem{rfc6962}
 B.~Laurie, A.~Langley, and E.~Kasper, ``Certificate Transparency,'' IETF RFC 6962, Jun. 2013.
+
+\bibitem{wcag22}
+W3C, ``Web Content Accessibility Guidelines (WCAG) 2.2,'' W3C Recommendation, Oct. 2023. [Online]. Available: \url{https://www.w3.org/TR/WCAG22/}
 
 \bibitem{basili1994}
 V.~R. Basili, G.~Caldiera, and H.~D. Rombach, ``The goal question metric approach,'' in \emph{Encyclopedia of Software Engineering}. Wiley, 1994.

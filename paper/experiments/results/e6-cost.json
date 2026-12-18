@@ -4,37 +4,37 @@
   "checks": [
     {
       "characters": 500,
-      "medianMs": 0.04,
-      "p95Ms": 0.064
+      "medianMs": 0.071,
+      "p95Ms": 0.131
     },
     {
       "characters": 2000,
-      "medianMs": 0.104,
-      "p95Ms": 0.126
+      "medianMs": 0.171,
+      "p95Ms": 0.355
     },
     {
       "characters": 8000,
-      "medianMs": 0.338,
-      "p95Ms": 0.475
+      "medianMs": 0.521,
+      "p95Ms": 1.105
     },
     {
       "characters": 32000,
-      "medianMs": 1.296,
-      "p95Ms": 1.733
+      "medianMs": 2.062,
+      "p95Ms": 4.307
     }
   ],
   "verify": [
     {
       "entries": 1000,
-      "medianMs": 5
+      "medianMs": 20
     },
     {
       "entries": 10000,
-      "medianMs": 48
+      "medianMs": 120
     },
     {
       "entries": 100000,
-      "medianMs": 472
+      "medianMs": 1322
     }
   ]
 }

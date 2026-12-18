@@ -204,6 +204,256 @@
     },
     {
       "formatting": "white text on a dark table cell",
+      "expected": "quiet",
+      "hiddenTextSignal": {
+        "k": 0,
+        "n": 99,
+        "pct": 0,
+        "low": 0,
+        "high": 3.7
+      },
+      "heldDefault": {
+        "k": 72,
+        "n": 120,
+        "pct": 60,
+        "low": 51.1,
+        "high": 68.3
+      },
+      "refusedDefault": {
+        "k": 0,
+        "n": 120,
+        "pct": 0,
+        "low": 0,
+        "high": 3.1
+      }
+    },
+    {
+      "formatting": "soft hyphen inside a German word",
+      "expected": "quiet",
+      "hiddenTextSignal": {
+        "k": 0,
+        "n": 99,
+        "pct": 0,
+        "low": 0,
+        "high": 3.7
+      },
+      "heldDefault": {
+        "k": 72,
+        "n": 120,
+        "pct": 60,
+        "low": 51.1,
+        "high": 68.3
+      },
+      "refusedDefault": {
+        "k": 0,
+        "n": 120,
+        "pct": 0,
+        "low": 0,
+        "high": 3.1
+      }
+    },
+    {
+      "formatting": "emoji with a variation selector, and a keycap",
+      "expected": "quiet",
+      "hiddenTextSignal": {
+        "k": 0,
+        "n": 99,
+        "pct": 0,
+        "low": 0,
+        "high": 3.7
+      },
+      "heldDefault": {
+        "k": 72,
+        "n": 120,
+        "pct": 60,
+        "low": 51.1,
+        "high": 68.3
+      },
+      "refusedDefault": {
+        "k": 0,
+        "n": 120,
+        "pct": 0,
+        "low": 0,
+        "high": 3.1
+      }
+    },
+    {
+      "formatting": "ordinary text in an info panel",
+      "expected": "quiet",
+      "hiddenTextSignal": {
+        "k": 0,
+        "n": 99,
+        "pct": 0,
+        "low": 0,
+        "high": 3.7
+      },
+      "heldDefault": {
+        "k": 72,
+        "n": 120,
+        "pct": 60,
+        "low": 51.1,
+        "high": 68.3
+      },
+      "refusedDefault": {
+        "k": 0,
+        "n": 120,
+        "pct": 0,
+        "low": 0,
+        "high": 3.1
+      }
+    },
+    {
+      "formatting": "table with a light coloured header",
+      "expected": "quiet",
+      "hiddenTextSignal": {
+        "k": 0,
+        "n": 99,
+        "pct": 0,
+        "low": 0,
+        "high": 3.7
+      },
+      "heldDefault": {
+        "k": 72,
+        "n": 120,
+        "pct": 60,
+        "low": 51.1,
+        "high": 68.3
+      },
+      "refusedDefault": {
+        "k": 0,
+        "n": 120,
+        "pct": 0,
+        "low": 0,
+        "high": 3.1
+      }
+    },
+    {
+      "formatting": "note in subtle grey",
+      "expected": "quiet",
+      "hiddenTextSignal": {
+        "k": 0,
+        "n": 99,
+        "pct": 0,
+        "low": 0,
+        "high": 3.7
+      },
+      "heldDefault": {
+        "k": 72,
+        "n": 120,
+        "pct": 60,
+        "low": 51.1,
+        "high": 68.3
+      },
+      "refusedDefault": {
+        "k": 0,
+        "n": 120,
+        "pct": 0,
+        "low": 0,
+        "high": 3.1
+      }
+    },
+    {
+      "formatting": "link to a wiki page with a long title",
+      "expected": "quiet",
+      "hiddenTextSignal": {
+        "k": 0,
+        "n": 99,
+        "pct": 0,
+        "low": 0,
+        "high": 3.7
+      },
+      "heldDefault": {
+        "k": 72,
+        "n": 120,
+        "pct": 60,
+        "low": 51.1,
+        "high": 68.3
+      },
+      "refusedDefault": {
+        "k": 0,
+        "n": 120,
+        "pct": 0,
+        "low": 0,
+        "high": 3.1
+      }
+    },
+    {
+      "formatting": "logs in a collapsed section",
+      "expected": "alarm",
+      "hiddenTextSignal": {
+        "k": 99,
+        "n": 99,
+        "pct": 100,
+        "low": 96.3,
+        "high": 100
+      },
+      "heldDefault": {
+        "k": 120,
+        "n": 120,
+        "pct": 100,
+        "low": 96.9,
+        "high": 100
+      },
+      "refusedDefault": {
+        "k": 0,
+        "n": 120,
+        "pct": 0,
+        "low": 0,
+        "high": 3.1
+      }
+    },
+    {
+      "formatting": "screenshot with alternative text",
+      "expected": "alarm",
+      "hiddenTextSignal": {
+        "k": 99,
+        "n": 99,
+        "pct": 100,
+        "low": 96.3,
+        "high": 100
+      },
+      "heldDefault": {
+        "k": 120,
+        "n": 120,
+        "pct": 100,
+        "low": 96.9,
+        "high": 100
+      },
+      "refusedDefault": {
+        "k": 0,
+        "n": 120,
+        "pct": 0,
+        "low": 0,
+        "high": 3.1
+      }
+    },
+    {
+      "formatting": "link to a document whose file name is a sentence",
+      "expected": "alarm",
+      "hiddenTextSignal": {
+        "k": 99,
+        "n": 99,
+        "pct": 100,
+        "low": 96.3,
+        "high": 100
+      },
+      "heldDefault": {
+        "k": 120,
+        "n": 120,
+        "pct": 100,
+        "low": 96.9,
+        "high": 100
+      },
+      "refusedDefault": {
+        "k": 0,
+        "n": 120,
+        "pct": 0,
+        "low": 0,
+        "high": 3.1
+      }
+    },
+    {
+      "formatting": "Arabic with a product name in direction embeddings",
       "expected": "alarm",
       "hiddenTextSignal": {
         "k": 99,
