@@ -1,5 +1,6 @@
 % Clearance: research article. Single file, no .bib needed.
-% Compile: pdflatex clearance.tex (run it twice so references resolve), or paste into Overleaf.
+% Compile: pdflatex clearance.tex (run it twice so references resolve), tectonic clearance.tex, or paste into Overleaf.
+% clearance.pdf beside this file was built with Tectonic 0.17.0.
 \documentclass[conference]{IEEEtran}
 
 \usepackage[T1]{fontenc}
@@ -15,6 +16,7 @@
 \usepackage{cite}
 \usepackage[hyphens]{url}
 \usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={Clearance: Change Control for the Write Actions of AI Agents in Issue Trackers}, pdfauthor={Mahar Muavia}}
 
 \newcolumntype{L}{>{\raggedright\arraybackslash}X}
 \newcommand{\sys}{Clearance}
@@ -151,7 +153,7 @@ Tool inputs are produced by a language model, so they are parsed against a stric
 
 A write has two texts that deserve attention. The \emph{target} is the text already on the issue being written; it may have steered the agent. The \emph{payload} is the content the agent wants to write; it may leak a secret or plant an instruction for the next agent. Deterministic detectors scan both and emit named signals (Table~\ref{tab:signals}). The same text always gives the same signals. A call that creates an issue names no existing issue, so it has no target to scan.
 
-Table~\ref{tab:signals} describes the detectors after the change that followed experiment C7 (Section~\ref{sec:concealment}). The hidden-text detector now judges colour by the contrast ratio of the Web Content Accessibility Guidelines~\cite{wcag22} against whatever is behind the text, and counts as hidden what Jira does not display until the reader acts. Release 2.3.0, on which the live tests ran, has the earlier detector: six invisible characters, two bidirectional overrides, tag characters, HTML comments, and text within 16 of white or of its highlight on each colour channel.
+Table~\ref{tab:signals} describes the detectors after the change that followed experiment C7 (Section~\ref{sec:concealment}). The hidden-text detector now judges colour by the contrast ratio of the Web Content Accessibility Guidelines~\cite{wcag22} against whatever is behind the text, and counts as hidden what Jira does not display until the reader acts. Release 2.3.0, on which the live tests ran, has the earlier detector, whose limits Section~\ref{sec:concealment} describes.
 
 \begin{table}[t]
 \centering
@@ -581,7 +583,7 @@ The setting stopped an outside client that connected while it was in force, and 
 
 \textbf{Containment has a price.} The default configuration held 60\% of legitimate calls in our set, and ordinary formatting can raise that further (C8). Making the concealment check stricter made this worse for more kinds of content: after the change, a collapsed log, a described screenshot or a link to a search is enough to hold every call on an issue. Detectors that recognise intent poorly cannot reduce this load, so the choice of which changes to hold remains a policy decision for each organisation.
 
-\textbf{Writing claims down first paid off.} The flaw in the approval protocol and our wrong description of the unprotected gap had passed 699 unit tests and a live two-person test. They surfaced when we had to state precisely what ``the state the approver saw'' meant and how to count violations. Likewise, the outside review that prompted C8 found that two of our three ``hidden'' carriers did not hide anything from a person, and rereading C7 to prepare the second round found the same of four of its eleven methods. The protocol also kept the repair from being reported as more than it is: the results of the changed detector on C7's methods were known when they were written down, so they count as a regression check, and the changed detector needed a claim of its own, C9.
+\textbf{Writing claims down first paid off.} The flaw in the approval protocol and our wrong description of the unprotected gap had passed 699 unit tests and a live two-person test. They surfaced when we had to state precisely what ``the state the approver saw'' meant and how to count violations. Likewise, the outside review that prompted C8 found that two of our three ``hidden'' carriers did not hide anything from a person, and rereading C7 to prepare the second round found the same of four of its eleven methods. The protocol also kept the repair from being overstated: its results on C7's methods were known when they were written down, so they count as a regression check, and the changed detector needed a claim of its own, C9.
 
 \textbf{Complete mediation needs the platform.} An application can govern its own tools but cannot impose itself on writes made elsewhere, and it cannot see what the agent read before it called. Our bypass result suggests that platforms should offer one policy point that covers every agent write, including those of their own assistants.
 
@@ -599,7 +601,7 @@ The setting stopped an outside client that connected while it was in force, and 
 
 \emph{Agents and reviewers.} The containment tests assume that the agent always obeys and that the reviewer is always right, neither of which is true in practice. We did not run real agents, did not compare with other defences, and did not evaluate on an established benchmark. Every attack sat on the issue being written; an injection read elsewhere was not tested, and the payload detectors never fired on the attack set, so their value rests on unit tests and one live test.
 
-\emph{Platform.} On live sites, the encoded-blob detector and the payload detectors for hidden text, instructions and data-carrying links have not been exercised. The changed hidden-text detector and the read of 100 comments have not been deployed or run on a live site; that Jira returns 100 comments in one page follows from its documentation and was not checked. The contrast check uses the light theme only. That Jira writes file names into alternative text was read from its public tracker and not observed on our sites, and the correction leaves a gap we did not measure: an instruction of at most six words written as a file name is not reported. Expiry of a genuinely overdue request and delivery of notification email have not been observed live. The findings about platform controls describe one site in December~2026 and may change.
+\emph{Platform.} On live sites, the encoded-blob detector and the payload detectors for hidden text, instructions and data-carrying links have not been exercised. The changed hidden-text detector and the read of 100 comments have not been deployed or run on a live site; that Jira returns 100 comments in one page follows from its documentation and was not checked. The contrast check uses the light theme only. That Jira writes file names into alternative text was read from its public tracker, not observed on our sites, and the correction leaves an unmeasured gap: an instruction of at most six words written as a file name. Expiry of a genuinely overdue request and delivery of notification email have not been observed live. The findings about platform controls describe one site in December~2026 and may change.
 
 \section{Conclusion and Future Work}
 

@@ -89,7 +89,7 @@ The Settings page in the app says the same.
 | [docs/VIDEO.md](docs/VIDEO.md) | The demo video script, recording checklist and YouTube text |
 | [docs/video-captions.srt](docs/video-captions.srt) | Captions for the demo video |
 | [docs/PRIVACY.md](docs/PRIVACY.md) | What the app stores, where, and for how long |
-| [paper/clearance.tex](paper/clearance.tex) | A research write-up: nine claims fixed in advance and tested on the app's own code, including the ones that failed |
+| [paper/clearance.pdf](paper/clearance.pdf) | A research write-up (11 pages): nine claims fixed in advance and tested on the app's own code, including the ones that failed. Source: [clearance.tex](paper/clearance.tex) |
 | [paper/experiments/](paper/experiments/) | The experiments, their protocol and raw results. They run offline with one command |
 | [docs/process/](docs/process/) | The plans this app was built from |
 
