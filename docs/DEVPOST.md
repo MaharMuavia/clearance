@@ -25,6 +25,8 @@ Apps for Software Teams. Bonus prizes: Best app with Atlassian MCP, and Best Age
 
 Agents don't push to main. Why do they push to Jira?
 
+This year's theme is context: build with context, ship with confidence. Context is what makes an agent useful. It is also how an agent gets steered, because whatever sits in the issue it reads becomes part of its instructions. Clearance is the confidence half. A software team can give agents write access to Jira because every change goes through rules, a second person when the rules ask for one, and a record.
+
 Software teams settled long ago how a change reaches something that matters: it is proposed, checked by rules, reviewed, merged, logged, and can be reverted. Then AI agents arrived, and in Jira we gave them a person's full write access with none of that. An admin can allow or block an AI connector's write tools for a whole product, such as Jira. Nothing there looks at what a change says, or asks a second person. Rovo's own assistant asks the person in the chat to accept a change, and that is the only check I saw it get.
 
 Jira content is also an attack surface. Text hidden in an issue can steer an agent that reads it, and an agent can write hidden text that steers the next one. I saw the first gap on my own test site: the default assistant added a comment to a service desk issue once I accepted its suggestion. The comment was visible to the customer, and no rule had looked at it.
@@ -57,7 +59,7 @@ Entirely on Forge, with no server of my own and no external network permission. 
 - **Offline impersonation** (`allowImpersonation`) is what lets an approved change run as its requester after their session has ended. Every Jira call runs as a user; none runs as the app.
 - A lifecycle **trigger** and two **scheduled triggers** set up the database, expire undecided holds, purge old snapshots, and check the chain daily.
 
-The business logic is pure functions with 699 unit tests: detectors, policy evaluation, the hold lifecycle, the hash chain, the revert plan. The design system is my own: one variable typeface bundled with the app, a "customs desk" look with stamps for verdicts and a rail for the ledger, light and dark themes, WCAG AA contrast.
+The business logic is pure functions with 769 unit tests: detectors, policy evaluation, the hold lifecycle, the hash chain, the revert plan. The design system is my own: one variable typeface bundled with the app, a "customs desk" look with stamps for verdicts and a rail for the ledger, light and dark themes, WCAG AA contrast.
 
 I checked every platform fact against the live documentation before relying on it, and kept a record: `docs/VERIFIED.md` lists each fact with its source, each correction to my own plan, and each live test with its result, including what I could not verify.
 
@@ -75,6 +77,7 @@ I checked every platform fact against the live documentation before relying on i
 - Tested with two people: a change asked for by one and approved by another, a non-admin in the approvers group, was written in Jira as the person who asked while they were signed out. The server refused a self-approval, and refused the approvals queue to someone outside the group.
 - Editing the issue between the hold and the approval is caught: nothing is written and the approver reviews again.
 - The ledger verifies on the live site, and a tampered row is named by the verifier.
+- I tested the approval code the hard way: 20,000 random schedules of several people approving, rejecting and editing at once. It found a flaw no unit test or live test had caught. In 565 of 14,445 executions, an approver whose page was out of date approved a state they had never been shown. I fixed it and released the fix (2.3.0); the same search then found no case in 14,407 executions.
 - A separate security review of every resolver and tool before release found no critical hole. What it did find (ledger entries filed under the wrong project in two cases, a label an agent could fake, three small leaks of metadata) is fixed, with tests, and listed in `docs/VERIFIED.md`.
 - Installs on a clean site to a non-empty first screen: default rules are in place and a sample scenario makes one cleared, one refused and one held call through the real pipeline.
 
@@ -83,6 +86,7 @@ I checked every platform fact against the live documentation before relying on i
 - Rovo shows its own confirmation card before a write action runs. Clearance's policy runs after it, so the two stack.
 - The same Forge function is reached by Rovo and by an outside MCP client with a usable user identity in both cases, but nothing identifies the client. An agent's name can only ever be self-reported, and the app treats it that way.
 - Writing down what was not verified, next to what was, made the product better: several features changed shape because a claim could not honestly be made.
+- Detection is a signal, not the boundary. I measured my own detectors offline (`paper/`, nine experiments that anyone can re-run). They catch the blunt cases shown in the demo, and an attacker who has read the code can get past them: of 120 attack texts written by an author who had not seen the detector, the phrase check caught 2. What held in every experiment was the rules, which stop a change by its kind whatever the text says. That is why the default is to hold, and why a person, not the app, has the last word on a held change.
 
 ## What's next
 

@@ -76,6 +76,8 @@ Clearance is the governed write path for the agents and AI clients you connect t
 
 The Settings page in the app says the same.
 
+**Released version and this repository.** The version installed by the link above is 2.3.0. This repository is one change ahead of it: a stricter hidden-text detector (Fix 10 in [docs/VERIFIED.md](docs/VERIFIED.md)), written after an experiment showed eleven ways to hide text from the released one. It is not released, because the same experiments show that it raises new false alarms on ordinary issues and it has not been tested on a live site.
+
 ## Documents
 
 | File | What it is |
@@ -87,6 +89,8 @@ The Settings page in the app says the same.
 | [docs/VIDEO.md](docs/VIDEO.md) | The demo video script, recording checklist and YouTube text |
 | [docs/video-captions.srt](docs/video-captions.srt) | Captions for the demo video |
 | [docs/PRIVACY.md](docs/PRIVACY.md) | What the app stores, where, and for how long |
+| [paper/clearance.tex](paper/clearance.tex) | A research write-up: nine claims fixed in advance and tested on the app's own code, including the ones that failed |
+| [paper/experiments/](paper/experiments/) | The experiments, their protocol and raw results. They run offline with one command |
 | [docs/process/](docs/process/) | The plans this app was built from |
 
 ## Repository layout
