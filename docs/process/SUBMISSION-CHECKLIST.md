@@ -91,8 +91,8 @@ Taken by Claude on the demo site's **production** build, before the video, in a 
 |---|---|---|
 | `01-home-overview.png` | 1 | Counts, waiting, chain and the top of the chart. `01a-home-chart-and-activity.png` is an extra with the whole chart. |
 | `02-held-request.png` | 2 | As listed: the CLSD-10 summary change the production Operator was asked for that day, request `a9031500`. |
-| `03-request-executed.png` | 3 | **Not the same request as shot 2.** It is the CLSD-9 change of 15 Dec 2026 (request `809766c1`): asked for by the admin account, decided by the second account, stamped Executed. Claude cannot sign in as the second account. |
-| `04-ledger-revert-drawer.png` | 4 | The revert arcs are those of 15 Dec 2026, and the drawer is open on entry #28 (Executed, add-label on CLSD-9, since reverted), not on the change of shot 3. |
+| `03-request-executed.png` | 3 | As listed: the same request as shot 2, after the developer approved it as the second account at 11:26. Asked for by the admin account, decided by the second account, stamped Executed. |
+| `04-ledger-revert-drawer.png` | 4 | As listed, on the same change: the rail shows it held (#38), approved (#39), executed (#40) and reverted (#41, #42) with the arc, and the drawer is open on entry #40 with Hash and Previous hash. This one file is 1800×1200 (the window was made 60 pixels taller so that both hashes fit). |
 | `05-chain-integrity.png` | 5 | As listed: "Intact. 38 entries checked" and the checkpoint. The checkpoint file was not downloaded. |
 | `06-policy-rule-test.png` | 6 | The test result ("This rule matches the call"). `06a-policy-new-rule.png` is an extra with the name, priority and effect. **Create rule was not clicked**; the Policies list was checked afterwards and has no such rule. |
 | `07-test-bench-dry-run.png` | 7 | As listed. Only **Dry run** was clicked. |
@@ -101,6 +101,6 @@ Taken by Claude on the demo site's **production** build, before the video, in a 
 | `10-rovo-auditor-answer.png` | 10 | As listed. The answer is the agent's own wording. |
 | `11-settings-connect.png` | 11 | As listed. |
 
-What was changed on the site to take them: CLSD-10's summary was set back to `[Sample] Nightly export stops on large files` by hand (it had been left as "Nightly export stops on large files (urgent)"); the Operator was asked for the summary change, which Clearance held (ledger entry #38); **Verify chain** was run once. Nothing was approved, rejected, reverted or saved.
+What was changed on the site to take them: CLSD-10's summary was set back to `[Sample] Nightly export stops on large files` by hand (it had been left as "Nightly export stops on large files (urgent)"); the Operator was asked for the summary change, which Clearance held (ledger entry #38); **Verify chain** was run once (38 entries, which is what shots 1 and 5 show); the developer approved the request as the second account (#39, #40); Claude then reverted it from the Ledger (#41, #42), which put CLSD-10's summary back. No rule was saved.
 
-**Still open on the site:** the held request `a9031500` is waiting in Approvals. CLSD-9's summary still ends in "(two-person test)". Both need the reset above before the video is recorded.
+**The site afterwards (checked 19 Dec 2026):** CLSD-9 is `[Sample] Customers cannot reset their password` (set by hand; it had ended in "(two-person test)") and CLSD-10 is `[Sample] Nightly export stops on large files`, as the VIDEO.md checklist asks. Approvals shows "Nothing is waiting". There is no "Hold labels" rule. CLSD-9 still has two comments from the tests of 15 Dec; they were not deleted.
