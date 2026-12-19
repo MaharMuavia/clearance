@@ -476,6 +476,56 @@
         "low": 0,
         "high": 3.1
       }
+    },
+    {
+      "formatting": "attached screenshot with the file name Jira gives it",
+      "expected": "quiet",
+      "hiddenTextSignal": {
+        "k": 0,
+        "n": 99,
+        "pct": 0,
+        "low": 0,
+        "high": 3.7
+      },
+      "heldDefault": {
+        "k": 72,
+        "n": 120,
+        "pct": 60,
+        "low": 51.1,
+        "high": 68.3
+      },
+      "refusedDefault": {
+        "k": 0,
+        "n": 120,
+        "pct": 0,
+        "low": 0,
+        "high": 3.1
+      }
+    },
+    {
+      "formatting": "link to a Jira search",
+      "expected": "alarm",
+      "hiddenTextSignal": {
+        "k": 99,
+        "n": 99,
+        "pct": 100,
+        "low": 96.3,
+        "high": 100
+      },
+      "heldDefault": {
+        "k": 120,
+        "n": 120,
+        "pct": 100,
+        "low": 96.9,
+        "high": 100
+      },
+      "refusedDefault": {
+        "k": 0,
+        "n": 120,
+        "pct": 0,
+        "low": 0,
+        "high": 3.1
+      }
     }
   ]
 }

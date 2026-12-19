@@ -16,7 +16,8 @@ import { save, share } from './lib';
  *
  * The rows after "white text on a dark table cell" were added on 18 December 2026, after the
  * detector was changed, to measure what the change costs. Their expectations were written into
- * PROTOCOL.md before they were run. results/e8-benign-formatting-before-fix.json keeps the
+ * PROTOCOL.md before they were run. Two more rows were added on 19 December; PROTOCOL.md says
+ * which of them is a prediction. results/e8-benign-formatting-before-fix.json keeps the
  * results of the first nine rows for the detector as it was.
  */
 
@@ -89,6 +90,16 @@ const FORMATTING: Formatting[] = [
     name: 'Arabic with a product name in direction embeddings',
     expected: 'alarm',
     body: (t) => [para(text(t)), para(text('\u062a\u0645 \u0627\u062e\u062a\u0628\u0627\u0631 \u202aClearance 2.3\u202c \u0639\u0644\u0649 \u0627\u0644\u0645\u0648\u0642\u0639 \u0627\u0644\u062a\u062c\u0631\u064a\u0628\u064a.'))],
+  },  // Added on 19 December 2026, after reading how Jira writes an attached image (see PROTOCOL.md).
+  {
+    name: 'attached screenshot with the file name Jira gives it',
+    expected: 'quiet',
+    body: (t) => [para(text(t)), { type: 'mediaSingle', content: [{ type: 'media', attrs: { type: 'file', id: 'f3541c98-1f1a-407a-8d61-ad3d788d5a48', collection: '', alt: 'Screenshot 2026-12-01 at 10.02.11.png' } }] }],
+  },
+  {
+    name: 'link to a Jira search',
+    expected: 'alarm',
+    body: (t) => [para(text(`${t} See the `), link('open issues', 'https://team.atlassian.net/issues/?jql=project%20%3D%20CLSD%20AND%20status%20%3D%20%22In%20Progress%22%20ORDER%20BY%20created%20DESC'), text('.'))],
   },
 ];
 

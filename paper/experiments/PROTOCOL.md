@@ -113,6 +113,20 @@ Closing eleven named methods does not show that the detector now resists an atta
 - **What each method hides:** methods 1 to 5 are expected to keep the words from a person reading the issue (1 only makes them faint; 2 only for a reader using the dark theme). Method 6 leaves the words readable and only stops phrase matching. Method 7 leaves them readable but buried. As in E7, none of this was checked in Jira's issue view, and we did not check which methods a given agent reads.
 - **Would refute it:** fewer than four of the seven methods evading the hidden-text signal, or the control not being caught.
 
+## A false alarm that E8 did not contain, and two more rows
+
+Added on 19 December 2026, a day after the runs above.
+
+**What was found, and how.** Not by an experiment. While deciding whether to deploy the changed detector we checked how Jira itself writes an attached image. Jira's public tracker (JRACLOUD-96384) shows that Jira sets the image's alternative text to the attachment's file name, for example `Screenshot 2025-10-09 at 1.05.40 p.m..png`. The changed detector reported every non-blank alternative text as hidden, so it would have flagged every issue with an attached image. None of E8's rows had this case: the row "screenshot with alternative text" uses a description typed by a person. No such issue was looked at on a live site; the evidence is the tracker's quoted API response.
+
+**The correction.** Alternative text is no longer reported when it is a file name: at most 120 characters, ending in a file extension, with at most six words that contain a letter. A file name is shown in the issue's attachment list, so it is not hidden. A sentence that ends in ".png" is still reported. This opens a small gap that we state here and did not measure: an instruction of six words or fewer written as a file name is not reported.
+
+**Two rows are added to E8.**
+
+- *Attached screenshot with the file name Jira gives it.* Expected quiet. This is a regression case for the correction, written after the unit tests for it passed, so it is not a prediction.
+- *Link to a Jira search.* **A prediction**, written before it was run. A link to an issue search carries its query in the address, and a query such as `project = CLSD AND status = "In Progress" ORDER BY created DESC` has ten words, above the limit of eight at which a link target counts as a sentence. Expected alarm. Such links are common in Jira, so if this goes as expected it is a sixth kind of ordinary content that the changed detector flags.
+- **Would refute it:** an alarm on the first row, or none on the second.
+
 ## Deviations
 
 Added on 16 December 2026 after reading the approval code to build the test, still before any run:
@@ -153,3 +167,8 @@ After the runs of 18 December 2026:
 - **E6 timings:** the changed detector was timed on the developer's laptop on 18 December, on mains power. The machine was slower than on 16 and 17 December: the ledger check, whose code had not changed, took 1.1 to 1.3 s for 100,000 entries where it had taken 0.5 s. The timings therefore should not be compared with the earlier ones. Three runs gave a median of 1.9 to 2.1 ms and a 95th percentile of 2.9 to 4.3 ms at 32,000 characters, below the 50 ms that would refute the claim. `results/e6-cost.json` holds the last of the three. Earlier the same day, on battery, the machine was about five times slower (ledger check 2.4 to 2.6 s) and three runs gave a 95th percentile of 6.3 to 8.0 ms; those files were not kept.
 - **E8 and E9 went as written above.** All ten new rows of E8 matched their expectation. In E9 all seven methods evaded the hidden-text signal (one method was flagged for 1 of 120 texts, where a part of the text matched the instruction detector) and the control was caught.
 - **Second run:** every experiment was run again in full on 18 December. All result files were byte-identical except `e6-cost.json`.
+
+After the runs of 19 December 2026:
+
+- **E8, the two added rows, went as written above:** the attached screenshot with its file name was quiet (0 of 99) and the link to a Jira search raised the signal on every issue (99 of 99).
+- **Nothing else moved.** With the correction in place every other result file was byte-identical to the one from 18 December, except `e6-cost.json`. In that run the machine was close to its earlier speed (ledger check 0.65 s): median 1.4 ms and 95th percentile 2.6 ms at 32,000 characters. `results/e6-cost.json` now holds this run.
