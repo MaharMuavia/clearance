@@ -27,8 +27,17 @@ Built for Atlassian Codegeist 2026 (Apps for Software Teams; bonus prizes: Best 
 
 - **Install:** [Install Clearance on your Jira site](https://developer.atlassian.com/console/install/f67ba2d4-411d-492e-9b89-c84f2c4f155d?signature=AYABeKb21%2FdbKMU7hDXCSKSwaN4AAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBNZWQteRbHDAJZGHQjgbdbAAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDK19D%2Bkbauf7dpkFbQIBEIA7A3oZkgtVnYlrZ8nGmwUyy2hF8mRFijcnyYus5loTgvPlMGjGY%2Bda2Zbr%2Fd%2BpDfW27w6GKkYW%2BraeIB8AB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgGQsmNXKgL41%2Fr2KxTZlXpzAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMlfiQLVa2SovAX3W8AgEQgDtuk30oMdYSj9jqF3KX2ghSXIY0IazjUmQga%2BwaVtj78vqTC2UE5iUfZ8bVT%2BDjgn3ps2dH7UJAkP8AjwAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAU5sRzNOYZ8PAhMcyaTqSuUAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAy8B1hb%2By0f313kZoACARCAO4DMKLCteSRMcU5K7FEOdALXHVzaO1ZwulSnGWJVvS%2BpM5BsHWS%2FJsFM2pHgIXrhGyEhCr5pg2hAxTCBAgAAAAAMAAAQAAAAAAAAAAAAAAAAAC5q9XxVFcNeSPSjClmmh4%2F%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADLbeXMcPLlKd3oz64CXTtiUshyKsqw%2BOxkl1ByGG%2FTYvgKr%2Br8IQVj0y%2FTs6181Y40LxD7k2olhTtFhDC5CHNYUDYo%3D&product=jira), then follow the [five-minute test path](docs/JUDGES.md).
 - **Video:** the YouTube link goes here once the demo is recorded.
-- **Screenshots:** to come.
+- **Screenshots:** four below, all of them in [docs/assets/screenshots/](docs/assets/screenshots/).
 - **Docs:** [listed below](#documents).
+
+<p align="center">
+  <img src="docs/assets/screenshots/02-held-request.png" alt="A held change in the approvals page: exactly what will be written, and the hidden instruction that was found on the issue, quoted" width="49%">
+  <img src="docs/assets/screenshots/09-rovo-operator-on-hold.png" alt="Rovo chat: Clearance Operator reports the change on hold with its request id, next to the issue's Agent activity panel" width="49%">
+</p>
+<p align="center">
+  <img src="docs/assets/screenshots/04-ledger-revert-drawer.png" alt="The ledger: reverts drawn as arcs on the rail, and one entry open with its hash and the previous hash" width="49%">
+  <img src="docs/assets/screenshots/01-home-overview.png" alt="The overview: verdict counts for seven days, what is waiting for approval, and the chain check" width="49%">
+</p>
 
 ## Three verdicts
 

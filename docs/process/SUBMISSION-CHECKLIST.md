@@ -23,7 +23,7 @@ The text for every field is in [../DEVPOST.md](../DEVPOST.md). Copy it section b
 | Testing instructions | Link to `docs/JUDGES.md` in the repo | You | To do |
 | Public repo link | https://github.com/MaharMuavia/clearance (public, checked 15 Dec 2026) | Claude | Done |
 | Video link | Public on YouTube, under 5 minutes | You | To do |
-| Screenshots uploaded | The 11 shots below | You | To do |
+| Screenshots uploaded | The 11 shots below. The files are in `docs/assets/screenshots/` (taken 19 Dec 2026). Uploading them to Devpost is still to do. | You | To do |
 
 ## Before submitting
 
@@ -34,9 +34,9 @@ The text for every field is in [../DEVPOST.md](../DEVPOST.md). Copy it section b
 | Send the real length and each shot's start time | You | To do |
 | Re-time the captions and chapters to the recording | Claude | After the timings |
 | Put the video link in the README and DEVPOST.md | Claude | After the upload |
-| Take the 11 screenshots below | You | To do |
+| Take the 11 screenshots below | Claude | Done 19 Dec 2026, see "How they were taken" under Screenshots |
 | GitHub > the repo > **Settings** > General > **Social preview** > Edit > Upload an image: `docs/assets/social-preview.png`. It's the picture shown when the repo link is shared. GitHub has no API for this. | You | To do |
-| Add the best 2–3 screenshots to the README, under the banner | Claude | After they're taken |
+| Add the best 2–3 screenshots to the README, under the banner | Claude | Done 19 Dec 2026 (four: held request, Operator on hold, ledger, overview) |
 | Check each screenshot against the list | Claude | After they're taken |
 | Developer console > Distribution > Edit: set **Stores personal data?** to **Yes** (Fix 7b) | Claude, with your OK | Done 15 Dec 2026. Saving replaced the install link; the docs carry the new one. |
 | **Don't save the distribution controls again** before judging ends. Every save makes a new install link and the old one stops working. If you do save, send the new link so the docs and Devpost can be updated. | You | Standing rule |
@@ -82,3 +82,25 @@ For every shot:
 | 11 | Settings, Connect | Settings scrolled to **Connect**: the MCP endpoint and "What can go around Clearance". |
 
 After the shots: reset CLSD-9 and CLSD-10 as in the VIDEO.md checklist, delete the "Hold labels" rule if it was saved, and reject anything left pending.
+
+### How they were taken (19 Dec 2026)
+
+Taken by Claude on the demo site's **production** build, before the video, in a browser that saves captures to files. Each file is 1800×1125 pixels: a 1440×900 window at the screen's 1.25 scale, light theme, opened from Settings > Marketplace apps > Clearance. Mode Enforce, approvers group `clearance-approvers`, four-eyes on.
+
+| File | Shot | What differs from the list above |
+|---|---|---|
+| `01-home-overview.png` | 1 | Counts, waiting, chain and the top of the chart. `01a-home-chart-and-activity.png` is an extra with the whole chart. |
+| `02-held-request.png` | 2 | As listed: the CLSD-10 summary change the production Operator was asked for that day, request `a9031500`. |
+| `03-request-executed.png` | 3 | **Not the same request as shot 2.** It is the CLSD-9 change of 15 Dec 2026 (request `809766c1`): asked for by the admin account, decided by the second account, stamped Executed. Claude cannot sign in as the second account. |
+| `04-ledger-revert-drawer.png` | 4 | The revert arcs are those of 15 Dec 2026, and the drawer is open on entry #28 (Executed, add-label on CLSD-9, since reverted), not on the change of shot 3. |
+| `05-chain-integrity.png` | 5 | As listed: "Intact. 38 entries checked" and the checkpoint. The checkpoint file was not downloaded. |
+| `06-policy-rule-test.png` | 6 | The test result ("This rule matches the call"). `06a-policy-new-rule.png` is an extra with the name, priority and effect. **Create rule was not clicked**; the Policies list was checked afterwards and has no such rule. |
+| `07-test-bench-dry-run.png` | 7 | As listed. Only **Dry run** was clicked. |
+| `08-issue-agent-activity.png` | 8 | As listed, with the change waiting. |
+| `09-rovo-operator-on-hold.png` | 9 | As listed. The issue's Agent activity panel is also in view. |
+| `10-rovo-auditor-answer.png` | 10 | As listed. The answer is the agent's own wording. |
+| `11-settings-connect.png` | 11 | As listed. |
+
+What was changed on the site to take them: CLSD-10's summary was set back to `[Sample] Nightly export stops on large files` by hand (it had been left as "Nightly export stops on large files (urgent)"); the Operator was asked for the summary change, which Clearance held (ledger entry #38); **Verify chain** was run once. Nothing was approved, rejected, reverted or saved.
+
+**Still open on the site:** the held request `a9031500` is waiting in Approvals. CLSD-9's summary still ends in "(two-person test)". Both need the reset above before the video is recorded.
