@@ -11,7 +11,8 @@ import type { Finding } from './finding';
  *
  * Legitimate uses are left alone: a joiner inside an emoji sequence or inside a script that
  * needs it (Persian, Urdu, Hindi), a variation selector after an emoji, keycap, CJK ideograph
- * or symbol, a soft hyphen inside a word, a byte-order mark at the start, and flag emoji.
+ * or symbol, a soft hyphen inside a word, a byte-order mark at the start, flag emoji, and
+ * alternative text that is only the image's file name.
  */
 
 const ZWNJ = 0x200c;
@@ -244,11 +245,27 @@ function scanColours(input: ExtractedText): Finding[] {
   return findings;
 }
 
+/** A file name has at most this many words with a letter in them, and this many characters. */
+export const FILE_NAME_WORDS = 6;
+export const FILE_NAME_LENGTH = 120;
+
+/**
+ * Jira sets the alternative text of an attached image to the attachment's file name, which the
+ * issue's attachment list shows. A file name is therefore not hidden text. A sentence that
+ * merely ends in ".png" is longer than a file name and is still reported.
+ */
+function isFileName(alt: string): boolean {
+  const name = alt.trim();
+  if (name.length > FILE_NAME_LENGTH || !/\.[a-z0-9]{2,5}$/i.test(name)) return false;
+  return name.split(/\s+/).filter((word) => /\p{L}/u.test(word)).length <= FILE_NAME_WORDS;
+}
+
 function scanHiddenRegions(input: ExtractedText): Finding[] {
   const findings: Finding[] = [];
   for (const span of input.hidden) {
     const covered = input.text.slice(span.start, span.end);
     if (covered.trim() === '') continue;
+    if (span.reason === 'alt-text' && isFileName(covered)) continue;
     findings.push({ technique: span.reason, offset: span.start, length: span.end - span.start, excerpt: clip(covered.trim()) });
   }
   return findings;
