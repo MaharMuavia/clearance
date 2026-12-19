@@ -123,6 +123,24 @@ Verified live in Rovo Chat:
 - A change to an issue carrying hidden text was held. The Operator reported it on hold with its request id and didn't retry. Asked later, it reported that the change had been executed after approval.
 - The Auditor answered "what did agents change in this project this week?" with counts and changes that match the ledger, and confirmed the chain was intact.
 
+## Other fields the form asks for
+
+The organisers' checklist of 15 Dec 2026 (https://codegeist2026.devpost.com/updates) names these fields. The form itself was not seen, so the wording of each question may differ. **Read each draft and change what is not true for you before pasting it.**
+
+**Category, with a short explanation.** Apps for Software Teams. Software teams are the first to give AI agents write access to their tracker, and they already know the remedy from code: no change reaches main without rules and a second person. Clearance gives agent changes in Jira the same path, so a team can let agents write and still ship with confidence.
+
+**Project start date.** 13 December 2026 (the first commit). The app is new: all of it was built inside the submission period.
+
+**Building on an existing app?** No.
+
+**App ID.** `f67ba2d4-411d-492e-9b89-c84f2c4f155d`
+
+**AI tools used (draft).** I built Clearance with an AI coding assistant, Claude Code, throughout: planning the phases, writing the code and the tests, testing live in the browser, and drafting the documentation. I set the direction, made the product decisions and approved each step. The app itself calls no AI model: its verdicts come from fixed checks and rules. The sample attack and benign texts used in the offline experiments were also written by a language model, as `paper/` says.
+
+**Forge feedback (draft).** What worked well: `rovo:mcp` and `rovo:agent` reach the same function with a usable user identity; offline impersonation let an approved change run as its requester after they had signed out; `forge eligibility` made the Runs on Atlassian check simple. What cost time: Forge SQL has no transactions, so an append-only ledger needs a unique sequence and retries; action descriptions stop at 255 characters, too short to tell an agent what to do when a change is held; an app cannot tell which AI client is calling through `rovo:mcp`; saving the distribution settings replaces the install link, so the old link stops working; and an app has no way to see or govern the writes of the assistant built into Rovo chat.
+
+**Survey questions and eligibility checkboxes.** Yours to answer on the form.
+
 ## Screenshots to take
 
 1. Home overview after the sample scenario: counts, chart, chain of recent entries.

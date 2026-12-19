@@ -19,6 +19,8 @@ The text for every field is in [../DEVPOST.md](../DEVPOST.md). Copy it section b
 | How the project meets the main technology requirement | DEVPOST.md, "How the Forge requirement is met" | You | Text ready |
 | "Built with" tags, if the form asks | forge, jira, rovo, mcp, typescript, react, forge-sql | You | To do |
 | App ID, if the form asks | `f67ba2d4-411d-492e-9b89-c84f2c4f155d` (developer console, 15 Dec 2026) | Claude | Done |
+| Category explanation, project start date, AI tools question, Forge feedback | The organisers' checklist of 15 Dec 2026 names these as required. Drafts are in DEVPOST.md, "Other fields the form asks for". Check each one before pasting. | You | Drafts ready |
+| Survey questions and eligibility checkboxes | On the form | You | To do |
 | Installation link ("Try it out") | The production link in [../JUDGES.md](../JUDGES.md). It was replaced on 15 Dec 2026 after the personal-data save, and checked to open "Get app". Distribution: "Sharing with anyone". | Claude | Done |
 | Testing instructions | Link to `docs/JUDGES.md` in the repo | You | To do |
 | Public repo link | https://github.com/MaharMuavia/clearance (public, checked 15 Dec 2026) | Claude | Done |
